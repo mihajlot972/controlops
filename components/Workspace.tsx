@@ -17,21 +17,117 @@ import {
   Position,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2 } from 'lucide-react';
+import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
+import { validateRule, ValidationResponse, deployRule, DeployResponse } from '../lib/api';
+
+// Helper function to determine validation result styling based on confidence
+const getValidationStyles = (result: ValidationResponse) => {
+  if (!result.success) {
+    return {
+      background: 'bg-red-50 border-red-200',
+      textColor: 'text-red-800',
+      icon: <XCircle className="w-4 h-4 text-red-600" />
+    };
+  }
+  
+  const confidence = result.confidence || 0;
+  const confidencePercent = confidence * 100;
+  
+  if (confidencePercent >= 80) {
+    // High confidence - Green
+    return {
+      background: 'bg-green-50 border-green-200',
+      textColor: 'text-green-800',
+      icon: <CheckCircle2 className="w-4 h-4 text-green-600" />
+    };
+  } else if (confidencePercent >= 60) {
+    // Medium confidence - Orange/Yellow warning
+    return {
+      background: 'bg-yellow-50 border-yellow-200',
+      textColor: 'text-yellow-800',
+      icon: <AlertTriangle className="w-4 h-4 text-yellow-600" />
+    };
+  } else {
+    // Low confidence - Red (even if successful)
+    return {
+      background: 'bg-red-50 border-red-200',
+      textColor: 'text-red-800',
+      icon: <XCircle className="w-4 h-4 text-red-600" />
+    };
+  }
+};
+
+// Helper function to get confidence message
+const getConfidenceMessage = (confidence: number): string => {
+  const confidencePercent = Math.round(confidence * 100);
+  
+  if (confidencePercent >= 80) {
+    return `✅ High Confidence (${confidencePercent}%) - Rule parsed successfully`;
+  } else if (confidencePercent >= 60) {
+    return `⚠️ Medium Confidence (${confidencePercent}%) - Rule understood but may need refinement`;
+  } else {
+    return `❌ Low Confidence (${confidencePercent}%) - Rule unclear, please rephrase`;
+  }
+};
+
+// Helper function to determine deployment result styling
+const getDeploymentStyles = (result: DeployResponse) => {
+  if (result.deployed && result.success) {
+    return {
+      background: 'bg-green-50 border-green-200',
+      textColor: 'text-green-800',
+      icon: <CheckCircle2 className="w-4 h-4 text-green-600" />
+    };
+  } else {
+    return {
+      background: 'bg-red-50 border-red-200',
+      textColor: 'text-red-800',
+      icon: <XCircle className="w-4 h-4 text-red-600" />
+    };
+  }
+};
 
 // Custom Rule Node Component
 const RuleNode = ({ data, id }: { data: any; id: string }) => {
   const [text, setText] = useState(data.text || '');
+  const [validationResult, setValidationResult] = useState<ValidationResponse | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setText(e.target.value);
     data.onTextChange?.(id, e.target.value);
+    setValidationResult(null); // Clear validation result on change
+  };
+
+  const handleValidate = async () => {
+    if (!text.trim()) {
+      setValidationResult({
+        success: false,
+        naturalLanguage: text,
+        errors: ['Rule cannot be empty.'],
+      });
+      return;
+    }
+    setIsValidating(true);
+    setValidationResult(null);
+    try {
+      const result = await validateRule(text);
+      setValidationResult(result);
+    } catch (error) {
+      setValidationResult({
+        success: false,
+        naturalLanguage: text,
+        errors: [error instanceof Error ? error.message : 'An unknown error occurred'],
+      });
+    } finally {
+      setIsValidating(false);
+    }
   };
 
   return (
-    <div className="bg-white border-2 border-blue-400 rounded-lg p-3 min-w-64 min-h-32 shadow-lg relative">
+    <div className="bg-white border-2 border-blue-400 rounded-lg p-3 min-w-[24rem] shadow-lg relative">
       {/* Input Handle */}
       <Handle
         type="target"
@@ -39,11 +135,28 @@ const RuleNode = ({ data, id }: { data: any; id: string }) => {
         className="w-3 h-3 bg-blue-400 border-2 border-white"
       />
       
-      <div className="text-xs font-semibold text-blue-600 mb-2">Rule</div>
+      <div className="flex justify-between items-center mb-2">
+        <div className="text-xs font-semibold text-blue-600">Rule</div>
+        <button
+          onClick={handleValidate}
+          disabled={isValidating}
+          className="bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold py-1 px-3 rounded-md disabled:bg-gray-400 flex items-center gap-1.5"
+        >
+          {isValidating ? (
+            <>
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>Validating...</span>
+            </>
+          ) : (
+            'Validate Rule'
+          )}
+        </button>
+      </div>
+
       <textarea
         value={text}
         onChange={handleTextChange}
-        placeholder="Enter rule logic..."
+        placeholder="Enter natural language rule... e.g., 'Send SMS when user checks in after 3 PM'"
         className="w-full h-24 text-sm text-gray-900 placeholder-gray-500 border border-gray-200 rounded p-2 resize-none focus:outline-none focus:border-blue-400 bg-white"
       />
       
@@ -53,6 +166,32 @@ const RuleNode = ({ data, id }: { data: any; id: string }) => {
         position={Position.Right}
         className="w-3 h-3 bg-blue-400 border-2 border-white"
       />
+      
+      {/* Validation Result Display */}
+      {validationResult && (
+        <div className={`mt-2 p-2 rounded border text-xs ${getValidationStyles(validationResult).background}`}>
+          <div className="flex items-center gap-2 font-semibold">
+            {getValidationStyles(validationResult).icon}
+            <p className={getValidationStyles(validationResult).textColor}>
+              {validationResult.success 
+                ? getConfidenceMessage(validationResult.confidence || 0)
+                : 'Validation Failed'}
+            </p>
+          </div>
+          {validationResult.errors && (
+            <ul className="mt-1 list-disc list-inside pl-2">
+              {validationResult.errors.map((err, i) => (
+                <li key={i} className="text-red-700">{err}</li>
+              ))}
+            </ul>
+          )}
+          {validationResult.parsedRule && (
+             <pre className="mt-2 text-[11px] bg-gray-100 p-2 rounded overflow-auto max-h-40">
+               {JSON.stringify(validationResult.parsedRule, null, 2)}
+             </pre>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -167,6 +306,8 @@ export const Workspace: React.FC<WorkspaceProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [deployResults, setDeployResults] = useState<DeployResponse[]>([]);
+  const [isDeploying, setIsDeploying] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
 
   const onConnect = useCallback(
@@ -270,6 +411,57 @@ export const Workspace: React.FC<WorkspaceProps> = ({
     e.preventDefault();
   };
 
+  // Deploy all rule nodes in the workspace
+  const handleDeployWorkspace = async () => {
+    const ruleNodes = nodes.filter(node => node.type === 'rule');
+    
+    if (ruleNodes.length === 0) {
+      setDeployResults([{
+        success: false,
+        naturalLanguage: '',
+        deployed: false,
+        confidence: 0,
+        errors: ['No rule nodes found in workspace. Add a rule to deploy.'],
+      }]);
+      return;
+    }
+
+    setIsDeploying(true);
+    setDeployResults([]);
+    
+    const results: DeployResponse[] = [];
+    
+    for (const node of ruleNodes) {
+      const ruleText = node.data?.text?.trim();
+      if (!ruleText) {
+        results.push({
+          success: false,
+          naturalLanguage: '',
+          deployed: false,
+          confidence: 0,
+          errors: [`Rule node "${node.id}" is empty.`],
+        });
+        continue;
+      }
+      
+      try {
+        const result = await deployRule(ruleText, `workspace-${id}-rule-${Date.now()}`);
+        results.push(result);
+      } catch (error) {
+        results.push({
+          success: false,
+          naturalLanguage: ruleText,
+          deployed: false,
+          confidence: 0,
+          errors: [error instanceof Error ? error.message : 'Unknown deployment error'],
+        });
+      }
+    }
+    
+    setDeployResults(results);
+    setIsDeploying(false);
+  };
+
   return (
     <div
       ref={workspaceRef}
@@ -292,6 +484,20 @@ export const Workspace: React.FC<WorkspaceProps> = ({
       >
         <h3 className="text-sm font-semibold text-gray-700 select-none">{title}</h3>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleDeployWorkspace}
+            disabled={isDeploying}
+            className="bg-green-500 hover:bg-green-600 text-white text-xs font-bold py-1 px-3 rounded-md disabled:bg-gray-400 flex items-center gap-1.5"
+          >
+            {isDeploying ? (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>Deploying...</span>
+              </>
+            ) : (
+              'Deploy Rules'
+            )}
+          </button>
           <button
             onClick={() => onClose(id)}
             className="text-gray-500 hover:text-red-500 transition-colors"
@@ -319,6 +525,32 @@ export const Workspace: React.FC<WorkspaceProps> = ({
           </ReactFlow>
         </ReactFlowProvider>
       </div>
+
+      {/* Deployment Results */}
+      {deployResults.length > 0 && (
+        <div className="border-t border-gray-300 p-3 max-h-32 overflow-y-auto">
+          <div className="text-xs font-semibold text-gray-700 mb-2">Deployment Results:</div>
+          {deployResults.map((result, index) => (
+            <div key={index} className={`mb-2 p-2 rounded border text-xs ${getDeploymentStyles(result).background}`}>
+              <div className="flex items-center gap-2 font-semibold">
+                {getDeploymentStyles(result).icon}
+                <p className={getDeploymentStyles(result).textColor}>
+                  {result.deployed 
+                    ? `✅ Rule ${index + 1}: Deployed (${result.gearId})` 
+                    : `❌ Rule ${index + 1}: Failed`}
+                </p>
+              </div>
+              {result.errors && (
+                <ul className="mt-1 list-disc list-inside pl-2">
+                  {result.errors.map((err, i) => (
+                    <li key={i} className="text-red-700 text-xs">{err}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Description Input */}
       <div className="border-t border-gray-300 p-3">
