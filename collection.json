@@ -1,0 +1,1349 @@
+{
+    "info": {
+      "name": "Workflow Engine API",
+      "description": "Complete API collection for testing Streams, DTOs, Fetchers, Actors, Workflows, and Consumers endpoints",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+      {
+        "name": "Streams",
+        "item": [
+          {
+            "name": "Create Stream",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"stream_id\": \"test:stream\",\n  \"stream_name\": \"test_stream\",\n  \"dto\": \"TestDTO\",\n  \"description\": \"Test stream for development\",\n  \"batch_size\": 10,\n  \"auto_create\": true\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/streams",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get All Streams",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/streams",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Stream by ID",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/streams/test:stream",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams",
+                  "test:stream"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Update Stream",
+            "request": {
+              "method": "PUT",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"description\": \"Updated description\",\n  \"batch_size\": 20\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/streams/test:stream",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams",
+                  "test:stream"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Delete Stream",
+            "request": {
+              "method": "DELETE",
+              "url": {
+                "raw": "http://localhost:3000/api/streams/test:stream",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams",
+                  "test:stream"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Stream Info (Redis)",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/streams/test:stream/info",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams",
+                  "test:stream",
+                  "info"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "DTOs",
+        "item": [
+          {
+            "name": "Create AttendanceEventDTO",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"dto_id\": \"AttendanceEventDTO\",\n  \"description\": \"Schema for attendance events with face recognition\",\n  \"schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"name\": {\n        \"type\": \"string\",\n        \"minLength\": 1,\n        \"maxLength\": 100\n      },\n      \"id\": {\n        \"type\": \"string\",\n        \"pattern\": \"^[A-Z0-9-]+$\"\n      },\n      \"faceidtime\": {\n        \"type\": \"string\",\n        \"format\": \"date-time\"\n      }\n    },\n    \"required\": [\"name\", \"id\", \"faceidtime\"],\n    \"additionalProperties\": false\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/dtos",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get All DTOs",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/dtos",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get DTO by ID",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/dtos/AttendanceEventDTO",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos",
+                  "AttendanceEventDTO"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Update DTO",
+            "request": {
+              "method": "PUT",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"description\": \"Updated description for attendance events\"\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/dtos/AttendanceEventDTO",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos",
+                  "AttendanceEventDTO"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Delete DTO",
+            "request": {
+              "method": "DELETE",
+              "url": {
+                "raw": "http://localhost:3000/api/dtos/AttendanceEventDTO",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos",
+                  "AttendanceEventDTO"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Validate Data (Valid)",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"name\": \"John Doe\",\n  \"id\": \"EMP-12345\",\n  \"faceidtime\": \"2025-10-06T13:00:00Z\"\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/dtos/AttendanceEventDTO/validate",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos",
+                  "AttendanceEventDTO",
+                  "validate"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Validate Data (Invalid)",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"name\": \"John Doe\",\n  \"id\": \"invalid-id\",\n  \"faceidtime\": \"not-a-date\"\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/dtos/AttendanceEventDTO/validate",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "dtos",
+                  "AttendanceEventDTO",
+                  "validate"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Create Attendance Stream",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"stream_id\": \"attendance:events\",\n  \"stream_name\": \"attendance_events_stream\",\n  \"dto\": \"AttendanceEventDTO\",\n  \"description\": \"Employee attendance events with face ID\"\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/streams",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "streams"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Fetchers",
+        "item": [
+          {
+            "name": "Create Auth Token Fetcher",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"fetcher_id\": \"auth.getToken\",\n  \"type\": \"http\",\n  \"description\": \"Get OAuth bearer token\",\n  \"config\": {\n    \"method\": \"POST\",\n    \"url\": \"https://auth.example.com/oauth/token\",\n    \"headers\": {\n      \"Content-Type\": \"application/json\"\n    },\n    \"body\": {\n      \"client_id\": \"${env.CLIENT_ID}\",\n      \"client_secret\": \"${env.CLIENT_SECRET}\",\n      \"grant_type\": \"client_credentials\"\n    },\n    \"timeout\": 5000,\n    \"transform\": {\n      \"access_token\": \"$.access_token\",\n      \"expires_in\": \"$.expires_in\"\n    }\n  },\n  \"output_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"access_token\": { \"type\": \"string\" },\n      \"expires_in\": { \"type\": \"number\" }\n    },\n    \"required\": [\"access_token\"]\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Create User Fetcher with Auth Hook",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"fetcher_id\": \"api.getUser\",\n  \"type\": \"http\",\n  \"description\": \"Get user details with authentication\",\n  \"hooks\": {\n    \"beforeRequest\": {\n      \"type\": \"fetcher\",\n      \"fetcher\": \"auth.getToken\",\n      \"inject\": {\n        \"headers.Authorization\": \"Bearer ${result.access_token}\"\n      },\n      \"cache\": {\n        \"enabled\": true,\n        \"key\": \"api_token\",\n        \"ttl\": 3600\n      }\n    }\n  },\n  \"config\": {\n    \"method\": \"GET\",\n    \"url\": \"https://api.example.com/users/${params.userId}\",\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    },\n    \"timeout\": 5000,\n    \"retry\": {\n      \"enabled\": true,\n      \"maxAttempts\": 3,\n      \"statusCodes\": [408, 429, 500, 502, 503, 504]\n    }\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get All Fetchers",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Fetcher by ID",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers/auth.getToken",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers",
+                  "auth.getToken"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Update Fetcher",
+            "request": {
+              "method": "PUT",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"description\": \"Updated description\",\n  \"config\": {\n    \"timeout\": 10000\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers/auth.getToken",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers",
+                  "auth.getToken"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Delete Fetcher",
+            "request": {
+              "method": "DELETE",
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers/auth.getToken",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers",
+                  "auth.getToken"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Test Auth Fetcher",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"params\": {}\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers/auth.getToken/test",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers",
+                  "auth.getToken",
+                  "test"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Test User Fetcher with Params",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"params\": {\n    \"userId\": \"123\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/fetchers/api.getUser/test",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "fetchers",
+                  "api.getUser",
+                  "test"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Actors",
+        "item": [
+          {
+            "name": "Create Slack Actor",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"actor_id\": \"slack.sendMessage\",\n  \"type\": \"http\",\n  \"description\": \"Send message to Slack channel\",\n  \"config\": {\n    \"method\": \"POST\",\n    \"url\": \"${env.SLACK_WEBHOOK_URL}\",\n    \"headers\": {\n      \"Content-Type\": \"application/json\"\n    },\n    \"body\": {\n      \"channel\": \"${params.channel}\",\n      \"text\": \"${params.message}\"\n    },\n    \"timeout\": 5000,\n    \"retry\": {\n      \"enabled\": true,\n      \"maxAttempts\": 2\n    }\n  },\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"channel\": { \"type\": \"string\", \"pattern\": \"^#[a-z0-9-_]+$\" },\n      \"message\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 4000 }\n    },\n    \"required\": [\"channel\", \"message\"]\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Create JIRA Actor",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"actor_id\": \"jira.createTicket\",\n  \"type\": \"http\",\n  \"description\": \"Create JIRA ticket with authentication\",\n  \"hooks\": {\n    \"beforeRequest\": {\n      \"type\": \"fetcher\",\n      \"fetcher\": \"auth.getToken\",\n      \"inject\": {\n        \"headers.Authorization\": \"Bearer ${result.access_token}\"\n      },\n      \"cache\": {\n        \"enabled\": true,\n        \"key\": \"jira_token\",\n        \"ttl\": 3600\n      }\n    }\n  },\n  \"config\": {\n    \"method\": \"POST\",\n    \"url\": \"https://jira.example.com/rest/api/2/issue\",\n    \"headers\": {\n      \"Content-Type\": \"application/json\"\n    },\n    \"body\": {\n      \"fields\": {\n        \"project\": { \"key\": \"${params.projectKey}\" },\n        \"summary\": \"${params.summary}\",\n        \"issuetype\": { \"name\": \"Bug\" }\n      }\n    }\n  },\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"projectKey\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2,10}$\" },\n      \"summary\": { \"type\": \"string\", \"minLength\": 5, \"maxLength\": 255 }\n    },\n    \"required\": [\"projectKey\", \"summary\"]\n  },\n  \"idempotency\": {\n    \"enabled\": true,\n    \"keyPath\": \"params.idempotencyKey\",\n    \"headerName\": \"X-Idempotency-Key\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get All Actors",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/actors",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Actor by ID",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/actors/slack.sendMessage",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "slack.sendMessage"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Update Actor",
+            "request": {
+              "method": "PUT",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"description\": \"Updated description for Slack actor\",\n  \"config\": {\n    \"timeout\": 10000\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors/slack.sendMessage",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "slack.sendMessage"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Delete Actor",
+            "request": {
+              "method": "DELETE",
+              "url": {
+                "raw": "http://localhost:3000/api/actors/slack.sendMessage",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "slack.sendMessage"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Execute Slack Actor",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"params\": {\n    \"channel\": \"#alerts\",\n    \"message\": \"Test message from workflow engine\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors/slack.sendMessage/execute",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "slack.sendMessage",
+                  "execute"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Execute JIRA Actor with Idempotency",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"params\": {\n    \"projectKey\": \"PROJ\",\n    \"summary\": \"Test ticket creation\",\n    \"idempotencyKey\": \"unique-key-12345\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors/jira.createTicket/execute",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "jira.createTicket",
+                  "execute"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Create Oracle Get Employee Actor",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"actor_id\": \"oracle.getEmployee\",\n  \"type\": \"oracle\",\n  \"description\": \"Fetch employee data from Oracle database\",\n  \"config\": {\n    \"connection\": {\n      \"host\": \"${env.ORACLE_HOST}\",\n      \"port\": 1521,\n      \"username\": \"${env.ORACLE_USER}\",\n      \"password\": \"${env.ORACLE_PASSWORD}\",\n      \"serviceName\": \"${env.ORACLE_SERVICE}\",\n      \"poolSize\": 5\n    },\n    \"query\": \"SELECT employee_id, name, email, phone, department FROM employees WHERE employee_id = :1\",\n    \"queryType\": \"select\",\n    \"params\": {\n      \"1\": \"${params.employeeId}\"\n    },\n    \"timeout\": 5000\n  },\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"employeeId\": {\n        \"type\": \"string\",\n        \"description\": \"Employee ID to fetch\"\n      }\n    },\n    \"required\": [\"employeeId\"]\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Create Oracle Log Attendance Actor",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"actor_id\": \"oracle.logAttendance\",\n  \"type\": \"oracle\",\n  \"description\": \"Insert attendance record into Oracle database\",\n  \"config\": {\n    \"connection\": {\n      \"host\": \"${env.ORACLE_HOST}\",\n      \"port\": 1521,\n      \"username\": \"${env.ORACLE_USER}\",\n      \"password\": \"${env.ORACLE_PASSWORD}\",\n      \"serviceName\": \"${env.ORACLE_SERVICE}\"\n    },\n    \"query\": \"INSERT INTO attendance_logs (employee_id, event_type, event_time, face_press_time, created_at) VALUES (:1, :2, SYSTIMESTAMP, :3, SYSTIMESTAMP)\",\n    \"queryType\": \"insert\",\n    \"params\": {\n      \"1\": \"${params.employeeId}\",\n      \"2\": \"${params.eventType}\",\n      \"3\": \"${params.facePressTime}\"\n    }\n  },\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"employeeId\": { \"type\": \"string\" },\n      \"eventType\": { \"type\": \"string\", \"enum\": [\"face_recognition\", \"manual_entry\"] },\n      \"facePressTime\": { \"type\": \"string\" }\n    },\n    \"required\": [\"employeeId\", \"eventType\", \"facePressTime\"]\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Execute Oracle Get Employee",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"employeeId\": \"123\"\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors/oracle.getEmployee/execute",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "oracle.getEmployee",
+                  "execute"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Execute Oracle Log Attendance",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"employeeId\": \"123\",\n  \"eventType\": \"face_recognition\",\n  \"facePressTime\": \"11:30 AM\"\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/actors/oracle.logAttendance/execute",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "actors",
+                  "oracle.logAttendance",
+                  "execute"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Workflows",
+        "item": [
+          {
+            "name": "Create Simple Workflow",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"workflow_id\": \"test-workflow\",\n  \"name\": \"Test Alert Workflow\",\n  \"description\": \"Simple test workflow\",\n  \"stream\": \"test:stream\",\n  \"enabled\": true,\n  \"version\": \"1.0.0\",\n  \"pipeline\": [\n    {\n      \"id\": \"check_threshold\",\n      \"type\": \"condition\",\n      \"expression\": \"$event.value > 10\",\n      \"onTrue\": \"send_alert\",\n      \"onFalse\": \"end\"\n    },\n    {\n      \"id\": \"send_alert\",\n      \"type\": \"actor\",\n      \"actor\": \"slack.sendMessage\",\n      \"params\": {\n        \"channel\": \"#alerts\",\n        \"message\": \"Value exceeded: ${$event.value}\"\n      },\n      \"output\": \"alertResult\",\n      \"next\": \"end\"\n    }\n  ]\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/workflows",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get All Workflows",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/workflows",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Workflow by ID",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/simple-alert",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "simple-alert"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Update Workflow",
+            "request": {
+              "method": "PUT",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"description\": \"Updated workflow description\",\n  \"enabled\": false\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/test-workflow",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "test-workflow"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Delete Workflow",
+            "request": {
+              "method": "DELETE",
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/test-workflow",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "test-workflow"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Enable Workflow",
+            "request": {
+              "method": "POST",
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/simple-alert/enable",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "simple-alert",
+                  "enable"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Disable Workflow",
+            "request": {
+              "method": "POST",
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/simple-alert/disable",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "simple-alert",
+                  "disable"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Test Simple Alert Workflow",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"event\": {\n    \"value\": 15,\n    \"timestamp\": \"2025-10-06T10:00:00Z\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/simple-alert/test",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "simple-alert",
+                  "test"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Test Ticket Routing Workflow",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"event\": {\n    \"ticket\": {\n      \"id\": \"TICK-12345\",\n      \"summary\": \"Critical system outage\",\n      \"severity\": \"critical\",\n      \"impact\": 5\n    },\n    \"module\": \"payment-gateway\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/ticket-routing/test",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "ticket-routing",
+                  "test"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Test Fetch-Transform-Act Workflow",
+            "request": {
+              "method": "POST",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"event\": {\n    \"activityType\": \"login\",\n    \"userId\": \"user-12345\",\n    \"loginFromNewDevice\": true,\n    \"timestamp\": \"2025-10-06T10:00:00Z\"\n  }\n}"
+              },
+              "url": {
+                "raw": "http://localhost:3000/api/workflows/fetch-transform-act/test",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "workflows",
+                  "fetch-transform-act",
+                  "test"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Consumers",
+        "item": [
+          {
+            "name": "Get Consumer Status",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/status",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "status"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Consumer Health",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/health",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "health"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Start Consumer",
+            "request": {
+              "method": "POST",
+              "header": [],
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/test:stream/start",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "test:stream",
+                  "start"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Stop Consumer",
+            "request": {
+              "method": "POST",
+              "header": [],
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/test:stream/stop",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "test:stream",
+                  "stop"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Restart Consumer",
+            "request": {
+              "method": "POST",
+              "header": [],
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/test:stream/restart",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "test:stream",
+                  "restart"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Workflow Executions",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/executions/workflow/simple-alert?limit=10",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "executions",
+                  "workflow",
+                  "simple-alert"
+                ],
+                "query": [
+                  {
+                    "key": "limit",
+                    "value": "10"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Specific Execution",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/executions/simple-alert/{{executionId}}",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "executions",
+                  "simple-alert",
+                  "{{executionId}}"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Workflow Metrics",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/metrics/simple-alert",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "metrics",
+                  "simple-alert"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get Pending Messages",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/test:stream/pending",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "test:stream",
+                  "pending"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Get DLQ Messages",
+            "request": {
+              "method": "GET",
+              "url": {
+                "raw": "http://localhost:3000/api/consumers/test:stream/dlq?limit=10",
+                "protocol": "http",
+                "host": [
+                  "localhost"
+                ],
+                "port": "3000",
+                "path": [
+                  "api",
+                  "consumers",
+                  "test:stream",
+                  "dlq"
+                ],
+                "query": [
+                  {
+                    "key": "limit",
+                    "value": "10"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }

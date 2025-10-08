@@ -22,8 +22,8 @@ export function useStreams(): UseStreamsResult {
     try {
       setIsLoading(true);
       setError(null);
-      const data = await fetchStreams();
-      setStreams(data.streams);
+      const response = await fetchStreams();
+      setStreams(response.data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch streams';
       setError(errorMessage);

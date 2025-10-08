@@ -1,26 +1,243 @@
 // API client functions for the NestJS backend
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export interface StreamItem {
-  id: string;
-  name: string;
+  stream_id: string;
+  stream_name: string;
+  dto: string;
   description: string;
-  type: 'stream';
+  consumer_group: string;
+  batch_size: number;
+  block_time: number;
+  auto_create: boolean;
+  consumer?: {
+    enabled: boolean;
+    parallel_workflows: boolean;
+    retry?: {
+      enabled: boolean;
+      maxAttempts: number;
+      delayMs: number;
+      factor: number;
+      statusCodes: number[];
+    };
+  };
+  consumer_name: string;
 }
 
 export interface StreamsResponse {
-  streams: StreamItem[];
+  success: boolean;
+  data: StreamItem[];
 }
 
 /**
  * Fetch streams configuration from the backend
  */
 export async function fetchStreams(): Promise<StreamsResponse> {
-  const response = await fetch(`${API_BASE_URL}/pipelines/streams`);
+  const response = await fetch(`${API_BASE_URL}/api/streams`);
   
   if (!response.ok) {
     throw new Error(`Failed to fetch streams: ${response.status} ${response.statusText}`);
+  }
+  
+  return response.json();
+}
+
+export interface ActorTypeItem {
+  type: string;
+  implemented: boolean;
+  description: string;
+  configSchema: Record<string, unknown> | null;
+  features: string[];
+  examples: string[];
+}
+
+export interface ActorTypesResponse {
+  success: boolean;
+  data: {
+    types: ActorTypeItem[];
+    totalTypes: number;
+    implementedTypes: number;
+  };
+}
+
+/**
+ * Fetch actor types configuration from the backend
+ */
+export async function fetchActorTypes(): Promise<ActorTypesResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/actors/types`);
+  
+  if (!response.ok) {
+    throw new Error(`Failed to fetch actor types: ${response.status} ${response.statusText}`);
+  }
+  
+  return response.json();
+}
+
+// DTO Creation Types and Functions
+export interface DTOSchema {
+  type: string;
+  properties: Record<string, unknown>;
+  required?: string[];
+  additionalProperties?: boolean;
+}
+
+export interface CreateDTORequest {
+  dto_id: string;
+  description: string;
+  schema: DTOSchema;
+}
+
+export interface CreateDTOResponse {
+  success: boolean;
+  data: {
+    dto_id: string;
+    description: string;
+    schema: DTOSchema;
+  };
+}
+
+/**
+ * Create a new DTO
+ */
+export async function createDTO(request: CreateDTORequest): Promise<CreateDTOResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/dtos`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  });
+  
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+    throw new Error(errorData.message || 'Failed to create DTO');
+  }
+  
+  return response.json();
+}
+
+// Stream Creation Types and Functions
+export interface CreateStreamRequest {
+  stream_id: string;
+  stream_name: string;
+  dto: string;
+  description: string;
+  batch_size?: number;
+  auto_create?: boolean;
+}
+
+export interface CreateStreamResponse {
+  success: boolean;
+  data: {
+    stream_id: string;
+    stream_name: string;
+    dto: string;
+    description: string;
+    consumer_group: string;
+    consumer_name: string;
+    batch_size: number;
+    block_time: number;
+    auto_create: boolean;
+  };
+}
+
+/**
+ * Create a new stream
+ */
+export async function createStream(request: CreateStreamRequest): Promise<CreateStreamResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/streams`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  });
+  
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+    throw new Error(errorData.message || 'Failed to create stream');
+  }
+  
+  return response.json();
+}
+
+// Actor Creation Types and Functions
+export interface CreateActorRequest {
+  actor_id: string;
+  type: 'http' | 'oracle';
+  description: string;
+  hooks?: {
+    beforeRequest?: {
+      type: string;
+      fetcher: string;
+      cache?: {
+        enabled: boolean;
+        key: string;
+        ttl: number;
+      };
+      inject?: Record<string, string>;
+    };
+  };
+  config: {
+    method?: string;
+    url?: string;
+    headers?: Record<string, string>;
+    body?: Record<string, unknown>;
+    timeout?: number;
+    retry?: {
+      enabled: boolean;
+      maxAttempts: number;
+      delayMs?: number;
+      factor?: number;
+      statusCodes?: number[];
+    };
+    connection?: {
+      host: string;
+      port: number;
+      username: string;
+      password: string;
+      serviceName?: string;
+      sid?: string;
+      poolSize?: number;
+    };
+    query?: string;
+    queryType?: 'select' | 'insert' | 'update' | 'delete';
+    params?: Record<string, string>;
+  };
+  input_schema?: {
+    type: string;
+    properties?: Record<string, unknown>;
+    required?: string[];
+    additionalProperties?: boolean;
+  };
+  output_schema?: {
+    type: string;
+    properties?: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+export interface CreateActorResponse {
+  success: boolean;
+  data: CreateActorRequest;
+}
+
+/**
+ * Create a new actor
+ */
+export async function createActor(request: CreateActorRequest): Promise<CreateActorResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/actors`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  });
+  
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+    throw new Error(errorData.message || 'Failed to create actor');
   }
   
   return response.json();
