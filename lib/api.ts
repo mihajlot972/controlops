@@ -74,6 +74,50 @@ export async function fetchActorTypes(): Promise<ActorTypesResponse> {
   return response.json();
 }
 
+export interface ActorItem {
+  actor_id: string;
+  type: string;
+  description: string;
+  hooks?: {
+    beforeRequest?: {
+      type: string;
+      fetcher: string;
+      inject?: Record<string, string>;
+      cache?: {
+        enabled: boolean;
+        key: string;
+        ttl: number;
+      };
+    };
+  };
+  config: Record<string, unknown>;
+  input_schema?: Record<string, unknown>;
+  output_schema?: Record<string, unknown>;
+  idempotency?: {
+    enabled: boolean;
+    keyPath: string;
+    headerName: string;
+  };
+}
+
+export interface ActorsResponse {
+  success: boolean;
+  data: ActorItem[];
+}
+
+/**
+ * Fetch all actors from the backend
+ */
+export async function fetchActors(): Promise<ActorsResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/actors`);
+  
+  if (!response.ok) {
+    throw new Error(`Failed to fetch actors: ${response.status} ${response.statusText}`);
+  }
+  
+  return response.json();
+}
+
 // DTO Creation Types and Functions
 export interface DTOSchema {
   type: string;
@@ -252,6 +296,27 @@ export interface ValidationResponse {
   warnings?: string[];
 }
 
+export interface CompilerRequest {
+  description: string;
+  stream: string;
+  actors: Record<string, string>;
+}
+
+export interface CompilerResponse {
+  success: boolean;
+  valid: boolean;
+  errors: (string | { message: string; position?: number; line?: number; column?: number })[];
+  workflow?: {
+    workflow_id: string;
+    name: string;
+    description: string;
+    stream: string;
+    enabled: boolean;
+    version: string;
+    pipeline: any[];
+  };
+}
+
 export interface DeployResponse {
   success: boolean;
   naturalLanguage: string;
@@ -280,6 +345,34 @@ export async function validateRule(command: string): Promise<ValidationResponse>
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
       throw new Error(errorData.message || `Failed to validate rule.`);
+    }
+    
+    return response.json();
+  } catch (error) {
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new Error(`Cannot connect to backend at ${API_BASE_URL}.`);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Validate a rule using the compiler API
+ * @param request The compiler request with description, stream, and actors
+ */
+export async function validateWithCompiler(request: CompilerRequest): Promise<CompilerResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/compiler/validate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+  
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+      throw new Error(errorData.message || 'Failed to validate with compiler');
     }
     
     return response.json();

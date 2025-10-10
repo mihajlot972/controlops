@@ -228,7 +228,7 @@ export const CreateActorModal: React.FC<CreateActorModalProps> = ({
       await createActor(request);
 
       setShowSuccess(true);
-      setTimeout(() => {
+      window.setTimeout(() => {
         onSuccess();
         handleClose();
       }, 1500);

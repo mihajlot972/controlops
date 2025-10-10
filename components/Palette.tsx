@@ -3,7 +3,7 @@
 import React from 'react';
 import { Clock, MessageSquare, FileText, Loader2, AlertTriangle, Globe, Database, Zap, Plus } from 'lucide-react';
 import { useStreams } from '../hooks/useStreams';
-import { useActorTypes } from '../hooks/useActorTypes';
+import { useActors } from '../hooks/useActors';
 import { CreateStreamModal } from './CreateStreamModal';
 import { CreateActorModal } from './CreateActorModal';
 
@@ -22,6 +22,15 @@ const ruleItem: PaletteItem = {
   label: 'Rule',
   icon: <FileText className="w-6 h-6" />,
   description: 'Automation rule'
+};
+
+// Static generic stream item
+const genericStreamItem: PaletteItem = {
+  id: 'generic-stream',
+  type: 'stream',
+  label: 'Data Stream',
+  icon: <MessageSquare className="w-6 h-6" />,
+  description: 'Dynamic stream - connect an actor to configure'
 };
 
 // Icon mapping for different stream types
@@ -66,9 +75,9 @@ export const Palette: React.FC<PaletteProps> = ({
   const [isActorModalOpen, setIsActorModalOpen] = React.useState(false);
   const paletteRef = React.useRef<HTMLDivElement>(null);
   
-  // Fetch streams and actor types from backend
+  // Fetch streams and actors from backend
   const { streams, isLoading: streamsLoading, error: streamsError, refetch: refetchStreams } = useStreams();
-  const { actorTypes, isLoading: actorTypesLoading, error: actorTypesError, refetch: refetchActorTypes } = useActorTypes();
+  const { actors, isLoading: actorsLoading, error: actorsError, refetch: refetchActors } = useActors();
   
   // Create dynamic palette items from streams
   const streamItems: PaletteItem[] = streams.map(stream => ({
@@ -79,26 +88,24 @@ export const Palette: React.FC<PaletteProps> = ({
     description: stream.description
   }));
   
-  // Create dynamic palette items from actor types (only implemented ones)
-  const actorTypeItems: PaletteItem[] = actorTypes
-    .filter(actorType => actorType.implemented)
-    .map(actorType => ({
-      id: `actor-type-${actorType.type}`,
-      type: 'actor' as const,
-      label: actorType.type.toUpperCase(),
-      icon: getActorTypeIcon(actorType.type),
-      description: actorType.description
-    }));
+  // Create dynamic palette items from actors
+  const actorItems: PaletteItem[] = actors.map(actor => ({
+    id: actor.actor_id,
+    type: 'actor' as const,
+    label: actor.actor_id.split('.').pop()?.toUpperCase() || actor.actor_id.toUpperCase(),
+    icon: getActorTypeIcon(actor.type),
+    description: actor.description
+  }));
   
-  // Combine all items: streams, rule, and actor types
-  const paletteItems: PaletteItem[] = [...streamItems, ruleItem, ...actorTypeItems];
+  // Combine all items: streams, generic stream, rule, and actors
+  const paletteItems: PaletteItem[] = [...streamItems, genericStreamItem, ruleItem, ...actorItems];
   
   // Merge loading and error states
-  const isLoading = streamsLoading || actorTypesLoading;
-  const error = streamsError || actorTypesError;
+  const isLoading = streamsLoading || actorsLoading;
+  const error = streamsError || actorsError;
   const refetch = () => {
     refetchStreams();
-    refetchActorTypes();
+    refetchActors();
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -156,7 +163,7 @@ export const Palette: React.FC<PaletteProps> = ({
   };
 
   const handleActorCreated = () => {
-    refetchActorTypes();
+    refetchActors();
   };
 
   return (
@@ -207,7 +214,7 @@ export const Palette: React.FC<PaletteProps> = ({
             <>
               <div className="flex items-center justify-between mb-2">
                 <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Streams
+                  Data Streams
                 </div>
                 <button
                   onClick={(e) => {
@@ -240,8 +247,26 @@ export const Palette: React.FC<PaletteProps> = ({
             </>
           )}
           
-          {/* Rule Item */}
+          {/* Generic Stream Item */}
           {streamItems.length > 0 && <div className="border-t border-gray-300 my-3"></div>}
+          <div
+            key={genericStreamItem.id}
+            className="flex items-center gap-3 p-2 bg-yellow-50 hover:bg-yellow-100 rounded cursor-grab border border-yellow-300 transition-colors"
+            draggable
+            onDragStart={(e) => handleItemDragStart(e, genericStreamItem)}
+            onMouseDown={(e) => e.stopPropagation()}
+            title={genericStreamItem.description}
+          >
+            <div className="text-yellow-600">
+              {genericStreamItem.icon}
+            </div>
+            <span className="text-sm text-gray-700 select-none">
+              {genericStreamItem.label}
+            </span>
+          </div>
+
+          {/* Rule Item */}
+          <div className="border-t border-gray-300 my-3"></div>
           <div
             key={ruleItem.id}
             className="flex items-center gap-3 p-2 bg-gray-50 hover:bg-gray-100 rounded cursor-grab border border-gray-200 transition-colors"
@@ -258,13 +283,13 @@ export const Palette: React.FC<PaletteProps> = ({
             </span>
           </div>
           
-          {/* Actor Types Section */}
-          {actorTypeItems.length > 0 && (
+          {/* Actors Section */}
+          {actorItems.length > 0 && (
             <>
               <div className="border-t border-gray-300 my-3"></div>
               <div className="flex items-center justify-between mb-2">
                 <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Actor Types
+                  Data Objects
                 </div>
                 <button
                   onClick={(e) => {
@@ -277,7 +302,7 @@ export const Palette: React.FC<PaletteProps> = ({
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
-              {actorTypeItems.map((item) => (
+              {actorItems.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center gap-3 p-2 bg-gray-50 hover:bg-gray-100 rounded cursor-grab border border-gray-200 transition-colors"

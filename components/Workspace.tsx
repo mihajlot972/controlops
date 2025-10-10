@@ -20,7 +20,7 @@ import 'reactflow/dist/style.css';
 import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
-import { validateRule, ValidationResponse, deployRule, DeployResponse } from '../lib/api';
+import { validateRule, ValidationResponse, deployRule, DeployResponse, createDTO, createStream, validateWithCompiler, type ActorItem, type CompilerResponse } from '../lib/api';
 
 // Helper function to determine validation result styling based on confidence
 const getValidationStyles = (result: ValidationResponse) => {
@@ -92,7 +92,7 @@ const getDeploymentStyles = (result: DeployResponse) => {
 // Custom Rule Node Component
 const RuleNode = ({ data, id }: { data: any; id: string }) => {
   const [text, setText] = useState(data.text || '');
-  const [validationResult, setValidationResult] = useState<ValidationResponse | null>(null);
+  const [validationResult, setValidationResult] = useState<CompilerResponse | null>(null);
   const [isValidating, setIsValidating] = useState(false);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -101,25 +101,114 @@ const RuleNode = ({ data, id }: { data: any; id: string }) => {
     setValidationResult(null); // Clear validation result on change
   };
 
+  // Helper function to get stream from workspace
+  const getWorkspaceStream = (): string | null => {
+    // Debug: Log all nodes to see what we have
+    console.log('Checking for streams in workspace. All nodes:', data.workspaceNodes?.map((n: Node) => ({
+      id: n.id,
+      type: n.type,
+      dataType: n.data.type,
+      streamId: n.data.streamId,
+      originalId: n.data.originalId,
+      isConnected: n.data.isConnected
+    })));
+
+    // First, look for dynamic streams that were created and have streamId
+    const dynamicStreams = data.workspaceNodes?.filter((n: Node) => 
+      n.type === 'stream' && n.data.streamId && n.data.isConnected
+    );
+    
+    console.log('Found dynamic streams:', dynamicStreams?.length);
+    
+    if (dynamicStreams && dynamicStreams.length > 0) {
+      console.log('Using dynamic stream:', dynamicStreams[0].data.streamId);
+      return dynamicStreams[0].data.streamId;
+    }
+    
+    // Fallback: look for regular stream nodes (pre-existing streams, not generic)
+    const regularStreams = data.workspaceNodes?.filter((n: Node) => 
+      n.type === 'stream' && n.data.originalId && n.data.originalId !== 'generic-stream'
+    );
+    
+    console.log('Found regular streams:', regularStreams?.length);
+    
+    if (regularStreams && regularStreams.length > 0) {
+      console.log('Using regular stream:', regularStreams[0].data.originalId);
+      return regularStreams[0].data.originalId;
+    }
+    
+    console.log('No streams found in workspace');
+    return null;
+  };
+
+  // Helper function to get actors mapping from workspace
+  const getWorkspaceActors = (): Record<string, string> => {
+    const actorNodes = data.workspaceNodes?.filter((n: Node) => 
+      n.data.type === 'actor' && n.data.originalId
+    );
+    
+    const actorsMap: Record<string, string> = {};
+    
+    actorNodes?.forEach((node: Node) => {
+      const actorId = node.data.originalId;
+      // Extract simple name from actor_id (e.g., "sms.sendMessage" -> "sms")
+      const simpleName = actorId.split('.')[0];
+      actorsMap[simpleName] = actorId;
+    });
+    
+    return actorsMap;
+  };
+
   const handleValidate = async () => {
     if (!text.trim()) {
       setValidationResult({
         success: false,
-        naturalLanguage: text,
+        valid: false,
         errors: ['Rule cannot be empty.'],
       });
       return;
     }
-    setIsValidating(true);
-    setValidationResult(null);
-    try {
-      const result = await validateRule(text);
-      setValidationResult(result);
-    } catch (error) {
+    
+    // Get stream from workspace
+    const stream = getWorkspaceStream();
+    if (!stream) {
       setValidationResult({
         success: false,
-        naturalLanguage: text,
-        errors: [error instanceof Error ? error.message : 'An unknown error occurred'],
+        valid: false,
+        errors: ['No stream found in workspace. Add a stream node first.'],
+      });
+      return;
+    }
+    
+    // Get actors from workspace
+    const actors = getWorkspaceActors();
+    
+    setIsValidating(true);
+    setValidationResult(null);
+    
+    try {
+      const result = await validateWithCompiler({
+        description: text,
+        stream: stream,
+        actors: actors
+      });
+      
+      setValidationResult(result);
+    } catch (error: any) {
+      // Handle both Error objects and API error responses
+      let errorMessages: string[] = ['An unknown error occurred'];
+      
+      if (error instanceof Error) {
+        errorMessages = [error.message];
+      } else if (error?.message) {
+        // Handle cases where error.message is an array or string
+        errorMessages = Array.isArray(error.message) ? error.message : [error.message];
+      }
+      
+      setValidationResult({
+        success: false,
+        valid: false,
+        errors: errorMessages,
       });
     } finally {
       setIsValidating(false);
@@ -169,26 +258,35 @@ const RuleNode = ({ data, id }: { data: any; id: string }) => {
       
       {/* Validation Result Display */}
       {validationResult && (
-        <div className={`mt-2 p-2 rounded border text-xs ${getValidationStyles(validationResult).background}`}>
+        <div className={`mt-2 p-2 rounded border text-xs ${
+          validationResult.valid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
+        }`}>
           <div className="flex items-center gap-2 font-semibold">
-            {getValidationStyles(validationResult).icon}
-            <p className={getValidationStyles(validationResult).textColor}>
-              {validationResult.success 
-                ? getConfidenceMessage(validationResult.confidence || 0)
-                : 'Validation Failed'}
+            {validationResult.valid ? (
+              <CheckCircle2 className="w-4 h-4 text-green-600" />
+            ) : (
+              <XCircle className="w-4 h-4 text-red-600" />
+            )}
+            <p className={validationResult.valid ? 'text-green-800' : 'text-red-800'}>
+              {validationResult.valid ? 'Validation Successful' : 'Validation Failed'}
             </p>
           </div>
-          {validationResult.errors && (
+          {validationResult.errors && validationResult.errors.length > 0 && (
             <ul className="mt-1 list-disc list-inside pl-2">
               {validationResult.errors.map((err, i) => (
-                <li key={i} className="text-red-700">{err}</li>
+                <li key={i} className="text-red-700">
+                  {typeof err === 'string' ? err : err.message || JSON.stringify(err)}
+                </li>
               ))}
             </ul>
           )}
-          {validationResult.parsedRule && (
-             <pre className="mt-2 text-[11px] bg-gray-100 p-2 rounded overflow-auto max-h-40">
-               {JSON.stringify(validationResult.parsedRule, null, 2)}
-             </pre>
+          {validationResult.workflow && (
+            <div className="mt-2">
+              <p className="text-green-700 font-semibold mb-1">Generated Workflow:</p>
+              <pre className="text-[11px] bg-gray-100 p-2 rounded overflow-auto max-h-40">
+                {JSON.stringify(validationResult.workflow, null, 2)}
+              </pre>
+            </div>
           )}
         </div>
       )}
@@ -196,8 +294,22 @@ const RuleNode = ({ data, id }: { data: any; id: string }) => {
   );
 };
 
-// Standard Node Component
+// Standard Node Component (for actors)
 const StandardNode = ({ data }: { data: any }) => {
+  const [showPopup, setShowPopup] = useState(false);
+  
+  // Debug: Log when actor node is rendered
+  useEffect(() => {
+    if (data.type === 'actor') {
+      console.log('Actor Node Data:', {
+        id: data.originalId,
+        has_input_schema: !!data.input_schema,
+        has_output_schema: !!data.output_schema,
+        output_schema: data.output_schema
+      });
+    }
+  }, [data]);
+
   const getIcon = () => {
     switch (data.type) {
       case 'database':
@@ -209,6 +321,8 @@ const StandardNode = ({ data }: { data: any }) => {
       case 'sms':
         return <MessageCircle className="w-8 h-8" />;
       case 'agent':
+        return <User className="w-8 h-8" />;
+      case 'actor':
         return <User className="w-8 h-8" />;
       default:
         return <Database className="w-8 h-8" />;
@@ -226,7 +340,8 @@ const StandardNode = ({ data }: { data: any }) => {
       case 'sms':
         return 'text-orange-600 border-orange-400';
       case 'agent':
-        return 'text-gray-600 border-gray-400';
+      case 'actor':
+        return 'text-indigo-600 border-indigo-400';
       default:
         return 'text-gray-600 border-gray-400';
     }
@@ -243,32 +358,310 @@ const StandardNode = ({ data }: { data: any }) => {
       case 'sms':
         return 'bg-orange-400';
       case 'agent':
-        return 'bg-gray-400';
+      case 'actor':
+        return 'bg-indigo-400';
       default:
         return 'bg-gray-400';
     }
   };
 
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setShowPopup(!showPopup);
+  };
+
   return (
-    <div className={`bg-white border-2 rounded-lg p-3 shadow-lg relative ${getColor()}`}>
-      {/* Input Handle */}
-      <Handle
-        type="target"
-        position={Position.Left}
-        className={`w-3 h-3 border-2 border-white ${getHandleColor()}`}
-      />
-      
-      <div className="flex flex-col items-center gap-2">
-        {getIcon()}
-        <span className="text-xs font-semibold">{data.label}</span>
+    <div className="relative">
+      <div 
+        className={`bg-white border-2 rounded-lg p-3 shadow-lg relative ${getColor()} cursor-pointer hover:shadow-xl transition-shadow`}
+        onClick={handleClick}
+      >
+        {/* Input Handle */}
+        <Handle
+          type="target"
+          position={Position.Left}
+          className={`w-3 h-3 border-2 border-white ${getHandleColor()}`}
+        />
+        
+        <div className="flex flex-col items-center gap-2">
+          {getIcon()}
+          <span className="text-xs font-semibold">{data.label}</span>
+        </div>
+        
+        {/* Output Handle */}
+        <Handle
+          type="source"
+          position={Position.Right}
+          className={`w-3 h-3 border-2 border-white ${getHandleColor()}`}
+        />
       </div>
-      
-      {/* Output Handle */}
-      <Handle
-        type="source"
-        position={Position.Right}
-        className={`w-3 h-3 border-2 border-white ${getHandleColor()}`}
-      />
+
+      {/* Info Popup */}
+      {showPopup && data.type === 'actor' && (
+        <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 bg-white border-2 border-indigo-400 rounded-lg shadow-2xl p-3 min-w-[300px] max-w-[450px] z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="flex justify-between items-start mb-2">
+            <h4 className="text-sm font-bold text-indigo-700">Actor Details</h4>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowPopup(false);
+              }}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="space-y-3 text-xs max-h-[400px] overflow-y-auto">
+            <div>
+              <span className="font-semibold text-gray-700">ID:</span>
+              <p className="text-indigo-600 font-mono text-[11px] bg-indigo-50 p-1 rounded mt-1">{data.originalId}</p>
+            </div>
+            {data.description && (
+              <div>
+                <span className="font-semibold text-gray-700">Description:</span>
+                <p className="text-gray-600 mt-1">{data.description}</p>
+              </div>
+            )}
+            {data.actorType && (
+              <div>
+                <span className="font-semibold text-gray-700">Type:</span>
+                <span className="text-gray-600 ml-2">{data.actorType}</span>
+              </div>
+            )}
+            
+            {/* Input Schema */}
+            {data.input_schema?.properties && (
+              <div className="border-t border-indigo-200 pt-2">
+                <span className="font-semibold text-indigo-700 block mb-2">Input Schema:</span>
+                <div className="space-y-1.5 bg-indigo-50 p-2 rounded">
+                  {Object.entries(data.input_schema.properties).map(([key, schema]: [string, any]) => (
+                    <div key={key} className="flex items-start gap-2">
+                      <span className="font-mono text-[11px] text-indigo-700 font-semibold">{key}</span>
+                      <div className="flex-1">
+                        <span className="text-[10px] text-gray-600 bg-white px-1.5 py-0.5 rounded border border-gray-200">
+                          {schema.type || 'any'}
+                        </span>
+                        {data.input_schema.required?.includes(key) && (
+                          <span className="text-[10px] text-red-600 ml-1 font-semibold">*</span>
+                        )}
+                        {schema.description && (
+                          <p className="text-[10px] text-gray-500 mt-0.5">{schema.description}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {/* Output Schema */}
+            {data.output_schema && (
+              <div className="border-t border-indigo-200 pt-2">
+                <span className="font-semibold text-green-700 block mb-2">Output Schema:</span>
+                {data.output_schema.properties ? (
+                  // Object schema with properties
+                  <div className="space-y-1.5 bg-green-50 p-2 rounded">
+                    {Object.entries(data.output_schema.properties).map(([key, schema]: [string, any]) => (
+                      <div key={key} className="flex items-start gap-2">
+                        <span className="font-mono text-[11px] text-green-700 font-semibold">{key}</span>
+                        <div className="flex-1">
+                          <span className="text-[10px] text-gray-600 bg-white px-1.5 py-0.5 rounded border border-gray-200">
+                            {schema.type || 'any'}
+                          </span>
+                          {data.output_schema.required?.includes(key) && (
+                            <span className="text-[10px] text-red-600 ml-1 font-semibold">*</span>
+                          )}
+                          {schema.description && (
+                            <p className="text-[10px] text-gray-500 mt-0.5">{schema.description}</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : data.output_schema.items?.properties ? (
+                  // Array schema with items.properties
+                  <div className="bg-green-50 p-2 rounded">
+                    <div className="text-[10px] text-green-700 font-semibold mb-2 flex items-center gap-1">
+                      <span className="bg-white px-1.5 py-0.5 rounded border border-green-200">
+                        {data.output_schema.type || 'array'}
+                      </span>
+                      <span>of objects:</span>
+                    </div>
+                    <div className="space-y-1.5 bg-white p-2 rounded border border-green-200">
+                      {Object.entries(data.output_schema.items.properties).map(([key, schema]: [string, any]) => (
+                        <div key={key} className="flex items-start gap-2">
+                          <span className="font-mono text-[11px] text-green-700 font-semibold">{key}</span>
+                          <div className="flex-1">
+                            <span className="text-[10px] text-gray-600 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200">
+                              {schema.type || 'any'}
+                            </span>
+                            {data.output_schema.items.required?.includes(key) && (
+                              <span className="text-[10px] text-red-600 ml-1 font-semibold">*</span>
+                            )}
+                            {schema.description && (
+                              <p className="text-[10px] text-gray-500 mt-0.5">{schema.description}</p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  // Fallback: show raw JSON
+                  <div className="bg-green-50 p-2 rounded">
+                    <pre className="text-[10px] text-gray-600 font-mono overflow-auto max-h-32">
+                      {JSON.stringify(data.output_schema, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Stream Node Component
+const StreamNode = ({ data }: { data: any }) => {
+  const [showPopup, setShowPopup] = useState(false);
+
+  const getStyles = () => {
+    if (data.error) {
+      return {
+        border: 'border-red-400',
+        bg: 'bg-red-50',
+        text: 'text-red-600',
+        icon: <XCircle className="w-8 h-8" />
+      };
+    } else if (data.isProcessing) {
+      return {
+        border: 'border-blue-400',
+        bg: 'bg-blue-50',
+        text: 'text-blue-600',
+        icon: <Loader2 className="w-8 h-8 animate-spin" />
+      };
+    } else if (data.isConnected) {
+      return {
+        border: 'border-green-400',
+        bg: 'bg-green-50',
+        text: 'text-green-600',
+        icon: <CheckCircle2 className="w-8 h-8" />
+      };
+    } else {
+      // Unconnected - waiting for actor
+      return {
+        border: 'border-yellow-400 animate-pulse',
+        bg: 'bg-yellow-50',
+        text: 'text-yellow-600',
+        icon: <MessageSquare className="w-8 h-8" />
+      };
+    }
+  };
+
+  const styles = getStyles();
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (data.isConnected || data.originalId !== 'generic-stream') {
+      setShowPopup(!showPopup);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <div 
+        className={`bg-white border-2 rounded-lg p-3 shadow-lg relative ${styles.border} ${
+          (data.isConnected || data.originalId !== 'generic-stream') ? 'cursor-pointer hover:shadow-xl transition-shadow' : ''
+        }`}
+        onClick={handleClick}
+      >
+        {/* Input Handle - Left side for actor connection */}
+        <Handle
+          type="target"
+          position={Position.Left}
+          className={`w-3 h-3 border-2 border-white ${data.isConnected ? 'bg-green-400' : 'bg-yellow-400'}`}
+        />
+        
+        <div className={`flex flex-col items-center gap-2 ${styles.bg} rounded p-2`}>
+          <div className={styles.text}>
+            {styles.icon}
+          </div>
+          <span className="text-xs font-semibold">{data.label}</span>
+          {data.streamId && (
+            <span className="text-[10px] text-gray-500">{data.streamId}</span>
+          )}
+          {data.error && (
+            <span className="text-[10px] text-red-600 text-center max-w-[150px]">{data.error}</span>
+          )}
+          {!data.isConnected && !data.isProcessing && !data.error && (
+            <span className="text-[10px] text-yellow-600 text-center">Waiting for actor...</span>
+          )}
+          {data.isProcessing && (
+            <span className="text-[10px] text-blue-600 text-center">Creating stream...</span>
+          )}
+        </div>
+        
+        {/* Output Handle - Right side */}
+        <Handle
+          type="source"
+          position={Position.Right}
+          className={`w-3 h-3 border-2 border-white ${data.isConnected ? 'bg-green-400' : 'bg-yellow-400'}`}
+        />
+      </div>
+
+      {/* Info Popup */}
+      {showPopup && (data.isConnected || data.originalId !== 'generic-stream') && (
+        <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 bg-white border-2 border-green-400 rounded-lg shadow-2xl p-3 min-w-[280px] max-w-[400px] z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="flex justify-between items-start mb-2">
+            <h4 className="text-sm font-bold text-green-700">Stream Details</h4>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowPopup(false);
+              }}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="space-y-2 text-xs">
+            <div>
+              <span className="font-semibold text-gray-700">Stream ID:</span>
+              <p className="text-green-600 font-mono text-[11px] bg-green-50 p-1 rounded mt-1">
+                {data.streamId || data.originalId}
+              </p>
+            </div>
+            {data.description && (
+              <div>
+                <span className="font-semibold text-gray-700">Description:</span>
+                <p className="text-gray-600 mt-1">{data.description}</p>
+              </div>
+            )}
+            <div>
+              <span className="font-semibold text-gray-700">Status:</span>
+              <span className={`ml-2 px-2 py-0.5 rounded text-[10px] font-semibold ${
+                data.isConnected ? 'bg-green-100 text-green-700' :
+                data.isProcessing ? 'bg-blue-100 text-blue-700' :
+                data.error ? 'bg-red-100 text-red-700' :
+                'bg-yellow-100 text-yellow-700'
+              }`}>
+                {data.isConnected ? 'Connected' :
+                 data.isProcessing ? 'Processing' :
+                 data.error ? 'Error' :
+                 'Waiting'}
+              </span>
+            </div>
+            {data.batch_size && (
+              <div>
+                <span className="font-semibold text-gray-700">Batch Size:</span>
+                <span className="text-gray-600 ml-2">{data.batch_size}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -276,6 +669,7 @@ const StandardNode = ({ data }: { data: any }) => {
 const nodeTypes: NodeTypes = {
   standard: StandardNode,
   rule: RuleNode,
+  stream: StreamNode,
 };
 
 interface WorkspaceProps {
@@ -288,6 +682,7 @@ interface WorkspaceProps {
   onClose: (id: string) => void;
   description: string;
   onDescriptionChange: (id: string, description: string) => void;
+  actors: ActorItem[];
 }
 
 export const Workspace: React.FC<WorkspaceProps> = ({
@@ -300,6 +695,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({
   onClose,
   description,
   onDescriptionChange,
+  actors,
 }) => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -311,9 +707,72 @@ export const Workspace: React.FC<WorkspaceProps> = ({
   const workspaceRef = useRef<HTMLDivElement>(null);
 
   const onConnect = useCallback(
-    (params: Connection) => setEdges((eds) => addEdge(params, eds)),
-    [setEdges]
+    (params: Connection) => {
+      // Add the edge first
+      setEdges((eds) => addEdge(params, eds));
+
+      // Check if this is an actor-to-stream connection
+      const sourceNode = nodes.find(n => n.id === params.source);
+      const targetNode = nodes.find(n => n.id === params.target);
+
+      if (sourceNode && targetNode) {
+        // Check if connecting an actor to a stream
+        if (sourceNode.data.type === 'actor' && targetNode.type === 'stream') {
+          const actorId = sourceNode.data.originalId;
+          if (actorId && !targetNode.data.isConnected && !targetNode.data.isProcessing) {
+            createDynamicStream(actorId, targetNode.id);
+          }
+        }
+      }
+    },
+    [setEdges, nodes, actors]
   );
+
+  // Keep rule nodes updated with current workspace state
+  // Use a ref to track the previous nodes state to avoid infinite loops
+  const prevNodesRef = useRef<Node[]>([]);
+  
+  useEffect(() => {
+    // Create a simplified comparison key based on node states that matter
+    const currentNodesKey = nodes.map(n => ({
+      id: n.id,
+      type: n.type,
+      streamId: n.data.streamId,
+      isConnected: n.data.isConnected,
+      originalId: n.data.originalId
+    }));
+    
+    const prevNodesKey = prevNodesRef.current.map(n => ({
+      id: n.id,
+      type: n.type,
+      streamId: n.data.streamId,
+      isConnected: n.data.isConnected,
+      originalId: n.data.originalId
+    }));
+    
+    // Only update if the nodes have actually changed in a meaningful way
+    const hasChanged = JSON.stringify(currentNodesKey) !== JSON.stringify(prevNodesKey);
+    
+    if (hasChanged) {
+      prevNodesRef.current = nodes;
+      
+      // Update all rule nodes with current workspace state
+      setNodes((nds) =>
+        nds.map((node) =>
+          node.type === 'rule'
+            ? {
+                ...node,
+                data: {
+                  ...node.data,
+                  workspaceNodes: nds,
+                  workspaceActors: actors,
+                },
+              }
+            : node
+        )
+      );
+    }
+  }, [nodes, actors, setNodes]);
 
   // Handle dragging the workspace
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -379,15 +838,43 @@ export const Workspace: React.FC<WorkspaceProps> = ({
       const x = e.clientX - rect.left - 100; // Offset for centering
       const y = e.clientY - rect.top - 150; // Account for header
 
+      let nodeType = 'standard';
+      if (itemData.type === 'rule') {
+        nodeType = 'rule';
+      } else if (itemData.type === 'stream') {
+        nodeType = 'stream';
+      } else if (itemData.type === 'actor') {
+        nodeType = 'standard'; // actors use standard node type
+      }
+
+      // Find actor details if this is an actor node
+      const actorDetails = itemData.type === 'actor' 
+        ? actors.find(a => a.actor_id === itemData.id)
+        : null;
+
       const newNode: Node = {
         id: uuidv4(),
-        type: itemData.type === 'rule' ? 'rule' : 'standard',
+        type: nodeType,
         position: { x, y },
         data: {
           label: itemData.label,
           type: itemData.type,
+          originalId: itemData.id, // Store original ID (actor_id or stream_id)
           text: itemData.type === 'rule' ? '' : undefined,
           onTextChange: itemData.type === 'rule' ? handleRuleTextChange : undefined,
+          // Rule-specific data
+          workspaceNodes: itemData.type === 'rule' ? nodes : undefined,
+          workspaceActors: itemData.type === 'rule' ? actors : undefined,
+          // Actor-specific data
+          description: actorDetails?.description,
+          actorType: actorDetails?.type,
+          input_schema: actorDetails?.input_schema,
+          output_schema: actorDetails?.output_schema,
+          // Stream-specific data
+          isConnected: itemData.type === 'stream' ? false : undefined,
+          isProcessing: itemData.type === 'stream' ? false : undefined,
+          error: undefined,
+          streamId: undefined,
         },
       };
 
@@ -409,6 +896,84 @@ export const Workspace: React.FC<WorkspaceProps> = ({
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+  };
+
+  // Helper function to generate DTO from actor's input schema
+  const generateDTOFromActor = (actorId: string, inputSchema: any) => {
+    return {
+      dto_id: `${actorId.replace(/\./g, '_')}_DTO`,
+      description: `Auto-generated DTO for ${actorId}`,
+      schema: inputSchema // Use actor's input_schema directly
+    };
+  };
+
+  // Helper function to update stream node state
+  const updateStreamNode = (nodeId: string, updates: any) => {
+    setNodes((nds) =>
+      nds.map((node) =>
+        node.id === nodeId
+          ? { ...node, data: { ...node.data, ...updates } }
+          : node
+      )
+    );
+  };
+
+  // Main function to create dynamic stream from actor connection
+  const createDynamicStream = async (actorId: string, streamNodeId: string) => {
+    try {
+      // Update stream node to processing state
+      updateStreamNode(streamNodeId, { isProcessing: true, error: undefined });
+
+      // 1. Get actor details
+      const actor = actors.find(a => a.actor_id === actorId);
+      if (!actor) {
+        throw new Error(`Actor ${actorId} not found`);
+      }
+
+      if (!actor.output_schema) {
+        throw new Error(`Actor ${actorId} has no output_schema`);
+      }
+
+      // 2. Generate DTO
+      const dtoData = generateDTOFromActor(actorId, actor.output_schema)
+
+      // 3. Create DTO via API
+      console.log('Creating DTO:', dtoData);
+      await createDTO(dtoData);
+
+      // 4. Generate stream data
+      const streamData = {
+        stream_id: `${actorId}:stream`,
+        stream_name: `${actorId.replace(/\./g, '_')}_stream`,
+        dto: dtoData.dto_id,
+        description: `Auto-generated stream for ${actorId}`,
+        batch_size: 10,
+        auto_create: true
+      };
+
+      // 5. Create stream via API
+      console.log('Creating stream:', streamData);
+      await createStream(streamData);
+
+      // 6. Update node to show success
+      updateStreamNode(streamNodeId, {
+        isConnected: true,
+        isProcessing: false,
+        streamId: streamData.stream_id,
+        label: `Stream: ${actorId}`,
+        error: undefined
+      });
+
+      console.log('Stream created successfully:', streamData.stream_id);
+    } catch (error) {
+      console.error('Error creating dynamic stream:', error);
+      // Show error in node
+      updateStreamNode(streamNodeId, {
+        isConnected: false,
+        isProcessing: false,
+        error: error instanceof Error ? error.message : 'Failed to create stream'
+      });
+    }
   };
 
   // Deploy all rule nodes in the workspace

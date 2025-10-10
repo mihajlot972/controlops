@@ -4,6 +4,7 @@ import React, { useState, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import Workspace from './Workspace';
 import { Plus } from 'lucide-react';
+import { useActors } from '../hooks/useActors';
 
 interface WorkspaceData {
   id: string;
@@ -28,6 +29,9 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
     },
   ]);
   const [nextWorkspaceNumber, setNextWorkspaceNumber] = useState(2);
+  
+  // Fetch actors to pass down to workspaces
+  const { actors } = useActors();
 
   const handleAddWorkspace = useCallback(() => {
     const newWorkspace: WorkspaceData = {
@@ -119,6 +123,7 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
           onClose={handleWorkspaceClose}
           description={workspace.description}
           onDescriptionChange={handleWorkspaceDescriptionChange}
+          actors={actors}
         />
       ))}
 
