@@ -206,6 +206,31 @@ export async function createStream(request: CreateStreamRequest): Promise<Create
   return response.json();
 }
 
+// Consumer Start Types and Functions
+export interface StartConsumerResponse {
+  success: boolean;
+  message: string;
+}
+
+/**
+ * Start a consumer for a specific stream
+ */
+export async function startConsumer(streamId: string): Promise<StartConsumerResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/consumers/${streamId}/start`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+  
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+    throw new Error(errorData.message || `Failed to start consumer for stream: ${streamId}`);
+  }
+  
+  return response.json();
+}
+
 // Actor Creation Types and Functions
 export interface CreateActorRequest {
   actor_id: string;

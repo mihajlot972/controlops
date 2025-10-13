@@ -20,7 +20,7 @@ import 'reactflow/dist/style.css';
 import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
-import { validateRule, ValidationResponse, deployRule, DeployResponse, createDTO, createStream, validateWithCompiler, type ActorItem, type CompilerResponse } from '../lib/api';
+import { validateRule, ValidationResponse, deployRule, DeployResponse, createDTO, createStream, startConsumer, validateWithCompiler, type ActorItem, type CompilerResponse } from '../lib/api';
 
 // Helper function to determine validation result styling based on confidence
 const getValidationStyles = (result: ValidationResponse) => {
@@ -898,12 +898,21 @@ export const Workspace: React.FC<WorkspaceProps> = ({
     e.preventDefault();
   };
 
-  // Helper function to generate DTO from actor's input schema
-  const generateDTOFromActor = (actorId: string, inputSchema: any) => {
+  // Helper function to generate DTO from actor's output schema
+  const generateDTOFromActor = (actorId: string, outputSchema: any) => {
+    // If the output schema is an array, extract the items schema for the DTO
+    // DTOs represent single events/messages, not arrays
+    let dtoSchema = outputSchema;
+    
+    if (outputSchema.type === 'array' && outputSchema.items) {
+      // Extract the item schema - this represents a single event
+      dtoSchema = outputSchema.items;
+    }
+    
     return {
       dto_id: `${actorId.replace(/\./g, '_')}_DTO`,
       description: `Auto-generated DTO for ${actorId}`,
-      schema: inputSchema // Use actor's input_schema directly
+      schema: dtoSchema
     };
   };
 
@@ -955,7 +964,18 @@ export const Workspace: React.FC<WorkspaceProps> = ({
       console.log('Creating stream:', streamData);
       await createStream(streamData);
 
-      // 6. Update node to show success
+      // 6. Start consumer for the stream
+      console.log('Starting consumer for stream:', streamData.stream_id);
+      try {
+        const consumerResult = await startConsumer(streamData.stream_id);
+        console.log('Consumer started successfully:', consumerResult);
+      } catch (consumerError) {
+        console.warn('Failed to start consumer (stream still created):', consumerError);
+        // Don't fail the entire operation if consumer start fails
+        // The stream is still created and usable
+      }
+
+      // 7. Update node to show success
       updateStreamNode(streamNodeId, {
         isConnected: true,
         isProcessing: false,
