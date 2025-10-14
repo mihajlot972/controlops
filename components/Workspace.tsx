@@ -20,74 +20,7 @@ import 'reactflow/dist/style.css';
 import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
-import { validateRule, ValidationResponse, deployRule, DeployResponse, createDTO, createStream, startConsumer, validateWithCompiler, type ActorItem, type CompilerResponse } from '../lib/api';
-
-// Helper function to determine validation result styling based on confidence
-const getValidationStyles = (result: ValidationResponse) => {
-  if (!result.success) {
-    return {
-      background: 'bg-red-50 border-red-200',
-      textColor: 'text-red-800',
-      icon: <XCircle className="w-4 h-4 text-red-600" />
-    };
-  }
-  
-  const confidence = result.confidence || 0;
-  const confidencePercent = confidence * 100;
-  
-  if (confidencePercent >= 80) {
-    // High confidence - Green
-    return {
-      background: 'bg-green-50 border-green-200',
-      textColor: 'text-green-800',
-      icon: <CheckCircle2 className="w-4 h-4 text-green-600" />
-    };
-  } else if (confidencePercent >= 60) {
-    // Medium confidence - Orange/Yellow warning
-    return {
-      background: 'bg-yellow-50 border-yellow-200',
-      textColor: 'text-yellow-800',
-      icon: <AlertTriangle className="w-4 h-4 text-yellow-600" />
-    };
-  } else {
-    // Low confidence - Red (even if successful)
-    return {
-      background: 'bg-red-50 border-red-200',
-      textColor: 'text-red-800',
-      icon: <XCircle className="w-4 h-4 text-red-600" />
-    };
-  }
-};
-
-// Helper function to get confidence message
-const getConfidenceMessage = (confidence: number): string => {
-  const confidencePercent = Math.round(confidence * 100);
-  
-  if (confidencePercent >= 80) {
-    return `✅ High Confidence (${confidencePercent}%) - Rule parsed successfully`;
-  } else if (confidencePercent >= 60) {
-    return `⚠️ Medium Confidence (${confidencePercent}%) - Rule understood but may need refinement`;
-  } else {
-    return `❌ Low Confidence (${confidencePercent}%) - Rule unclear, please rephrase`;
-  }
-};
-
-// Helper function to determine deployment result styling
-const getDeploymentStyles = (result: DeployResponse) => {
-  if (result.deployed && result.success) {
-    return {
-      background: 'bg-green-50 border-green-200',
-      textColor: 'text-green-800',
-      icon: <CheckCircle2 className="w-4 h-4 text-green-600" />
-    };
-  } else {
-    return {
-      background: 'bg-red-50 border-red-200',
-      textColor: 'text-red-800',
-      icon: <XCircle className="w-4 h-4 text-red-600" />
-    };
-  }
-};
+import { createDTO, createStream, startConsumer, validateWithCompiler, deployWorkflow, type ActorItem, type CompilerResponse, type DeployWorkflowResponse } from '../lib/api';
 
 // Custom Rule Node Component
 const RuleNode = ({ data, id }: { data: any; id: string }) => {
@@ -283,7 +216,7 @@ const RuleNode = ({ data, id }: { data: any; id: string }) => {
           {validationResult.workflow && (
             <div className="mt-2">
               <p className="text-green-700 font-semibold mb-1">Generated Workflow:</p>
-              <pre className="text-[11px] bg-gray-100 p-2 rounded overflow-auto max-h-40">
+              <pre className="text-[11px] text-gray-800 bg-gray-100 p-2 rounded overflow-auto max-h-40">
                 {JSON.stringify(validationResult.workflow, null, 2)}
               </pre>
             </div>
@@ -702,7 +635,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [deployResults, setDeployResults] = useState<DeployResponse[]>([]);
+  const [deployResults, setDeployResults] = useState<Array<DeployWorkflowResponse & { ruleText?: string }>>([]);
   const [isDeploying, setIsDeploying] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
 
@@ -1003,10 +936,8 @@ export const Workspace: React.FC<WorkspaceProps> = ({
     if (ruleNodes.length === 0) {
       setDeployResults([{
         success: false,
-        naturalLanguage: '',
-        deployed: false,
-        confidence: 0,
         errors: ['No rule nodes found in workspace. Add a rule to deploy.'],
+        ruleText: '',
       }]);
       return;
     }
@@ -1014,37 +945,108 @@ export const Workspace: React.FC<WorkspaceProps> = ({
     setIsDeploying(true);
     setDeployResults([]);
     
-    const results: DeployResponse[] = [];
+    const results: Array<DeployWorkflowResponse & { ruleText?: string }> = [];
     
     for (const node of ruleNodes) {
       const ruleText = node.data?.text?.trim();
       if (!ruleText) {
         results.push({
           success: false,
-          naturalLanguage: '',
-          deployed: false,
-          confidence: 0,
           errors: [`Rule node "${node.id}" is empty.`],
+          ruleText: '',
         });
         continue;
       }
       
       try {
-        const result = await deployRule(ruleText, `workspace-${id}-rule-${Date.now()}`);
-        results.push(result);
+        // First, validate the rule to get the compiled workflow
+        const stream = getWorkspaceStream();
+        if (!stream) {
+          results.push({
+            success: false,
+            errors: ['No stream found in workspace. Add a stream node first.'],
+            ruleText,
+          });
+          continue;
+        }
+        
+        const actorsMap = getWorkspaceActors();
+        
+        const validationResult = await validateWithCompiler({
+          description: ruleText,
+          stream: stream,
+          actors: actorsMap
+        });
+        
+        if (!validationResult.valid || !validationResult.workflow) {
+          results.push({
+            success: false,
+            errors: validationResult.errors.map(err => 
+              typeof err === 'string' ? err : err.message || JSON.stringify(err)
+            ),
+            ruleText,
+          });
+          continue;
+        }
+        
+        // Deploy the validated workflow
+        const deployResult = await deployWorkflow(validationResult.workflow);
+        results.push({
+          ...deployResult,
+          ruleText,
+        });
       } catch (error) {
         results.push({
           success: false,
-          naturalLanguage: ruleText,
-          deployed: false,
-          confidence: 0,
           errors: [error instanceof Error ? error.message : 'Unknown deployment error'],
+          ruleText,
         });
       }
     }
     
     setDeployResults(results);
     setIsDeploying(false);
+  };
+
+  // Helper function to get stream from workspace
+  const getWorkspaceStream = (): string | null => {
+    // First, look for dynamic streams that were created and have streamId
+    const dynamicStreams = nodes.filter((n: Node) => 
+      n.type === 'stream' && n.data.streamId && n.data.isConnected
+    );
+    
+    if (dynamicStreams && dynamicStreams.length > 0) {
+      return dynamicStreams[0].data.streamId;
+    }
+    
+    // Fallback: look for regular stream nodes (pre-existing streams, not generic)
+    const regularStreams = nodes.filter((n: Node) => 
+      n.type === 'stream' && n.data.originalId && n.data.originalId !== 'generic-stream'
+    );
+    
+    if (regularStreams && regularStreams.length > 0) {
+      return regularStreams[0].data.originalId;
+    }
+    
+    return null;
+  };
+
+  // Helper function to get actors mapping from workspace
+  const getWorkspaceActors = (): Record<string, string> => {
+    const actorNodes = nodes.filter((n: Node) => 
+      n.data.type === 'actor' && n.data.originalId
+    );
+    
+    const actorsMap: Record<string, string> = {};
+    
+    actorNodes?.forEach((node: Node) => {
+      const actorId = node.data.originalId;
+      // Extract simple name from actor_id (e.g., "sms.sendMessage" -> "sms")
+      const simpleName = actorId.split('.')[0];
+      actorsMap[simpleName] = actorId;
+    });
+    
+    return actorsMap;
   };
 
   return (
@@ -1116,16 +1118,30 @@ export const Workspace: React.FC<WorkspaceProps> = ({
         <div className="border-t border-gray-300 p-3 max-h-32 overflow-y-auto">
           <div className="text-xs font-semibold text-gray-700 mb-2">Deployment Results:</div>
           {deployResults.map((result, index) => (
-            <div key={index} className={`mb-2 p-2 rounded border text-xs ${getDeploymentStyles(result).background}`}>
+            <div key={index} className={`mb-2 p-2 rounded border text-xs ${
+              result.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
+            }`}>
               <div className="flex items-center gap-2 font-semibold">
-                {getDeploymentStyles(result).icon}
-                <p className={getDeploymentStyles(result).textColor}>
-                  {result.deployed 
-                    ? `✅ Rule ${index + 1}: Deployed (${result.gearId})` 
+                {result.success ? (
+                  <CheckCircle2 className="w-4 h-4 text-green-600" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-red-600" />
+                )}
+                <p className={result.success ? 'text-green-800' : 'text-red-800'}>
+                  {result.success 
+                    ? `✅ Rule ${index + 1}: Deployed Successfully` 
                     : `❌ Rule ${index + 1}: Failed`}
                 </p>
               </div>
-              {result.errors && (
+              {result.message && (
+                <p className="mt-1 text-gray-700">{result.message}</p>
+              )}
+              {result.workflow && (
+                <p className="mt-1 text-green-700 font-mono text-[10px]">
+                  Workflow ID: {result.workflow.workflow_id || 'N/A'}
+                </p>
+              )}
+              {result.errors && result.errors.length > 0 && (
                 <ul className="mt-1 list-disc list-inside pl-2">
                   {result.errors.map((err, i) => (
                     <li key={i} className="text-red-700 text-xs">{err}</li>

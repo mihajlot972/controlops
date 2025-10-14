@@ -447,3 +447,49 @@ export async function deployRule(command: string, ruleId?: string): Promise<Depl
     throw error;
   }
 }
+
+/**
+ * Deploy a compiled workflow to the workflows API
+ * @param workflow The workflow object from compiler validation
+ */
+export interface DeployWorkflowRequest {
+  workflow_id: string;
+  name: string;
+  description: string;
+  stream: string;
+  enabled: boolean;
+  version: string;
+  pipeline: any[];
+  metadata?: Record<string, any>;
+}
+
+export interface DeployWorkflowResponse {
+  success: boolean;
+  message?: string;
+  workflow?: any;
+  errors?: string[];
+}
+
+export async function deployWorkflow(workflow: DeployWorkflowRequest): Promise<DeployWorkflowResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/workflows`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(workflow),
+    });
+  
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+      throw new Error(errorData.message || 'Failed to deploy workflow');
+    }
+    
+    return response.json();
+  } catch (error) {
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new Error(`Cannot connect to backend at ${API_BASE_URL}.`);
+    }
+    throw error;
+  }
+}
