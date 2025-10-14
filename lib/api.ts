@@ -339,6 +339,7 @@ export interface CompilerResponse {
     enabled: boolean;
     version: string;
     pipeline: any[];
+    metadata?: Record<string, any>;
   };
 }
 

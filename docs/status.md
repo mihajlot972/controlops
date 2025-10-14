@@ -142,3 +142,81 @@ Added a modular Palette API to `controlopsserver` to serve palette objects to th
 
 ### Notes
 - Kept code modular and clear; ready to extend with credentials/tenant scoping.
+
+## Task: Add Workspace Structure to Workflow Deployment
+
+**Date:** October 14, 2025  
+**Time Started:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Enhanced the "Deploy Rules" functionality to include complete workspace structure in workflow metadata. This allows workflows to be recreated later with the same layout, connections, and natural language rules.
+
+### Changes Made
+
+1. **Added `buildWorkspaceStructure()` helper function** in `Workspace.tsx`:
+   - Captures workspace ID, title, and description
+   - Exports all nodes with their positions, types, and data
+   - Exports all edges with their connections
+   - Captures workspace layout (position and size)
+   - Creates a dedicated rules array with natural language text
+
+2. **Enhanced `handleDeployWorkspace()` function**:
+   - Calls `buildWorkspaceStructure()` before deployment
+   - Adds workspace structure to workflow metadata under `workspace_structure` key
+   - Preserves existing workflow metadata if present
+
+### Workspace Structure Schema
+
+The workspace structure includes:
+```typescript
+{
+  id: string,                    // Workspace ID
+  title: string,                 // Workspace title
+  description: string,           // Workspace description
+  nodes: [{                      // All nodes in workspace
+    id: string,
+    type: 'standard' | 'rule' | 'stream',
+    position: { x: number, y: number },
+    data: {
+      label: string,
+      type: string,
+      originalId: string,      // Actor/Stream ID
+      text?: string,           // Rule text for rule nodes
+      streamId?: string,
+      isConnected?: boolean,
+      description?: string,
+      actorType?: string,
+    }
+  }],
+  edges: [{                      // All connections
+    id: string,
+    source: string,
+    target: string,
+    sourceHandle?: string,
+    targetHandle?: string,
+  }],
+  layout: {                      // Workspace window layout
+    position: { x: number, y: number },
+    size: { width: number, height: number }
+  },
+  rules: [{                      // Natural language rules
+    nodeId: string,
+    text: string,
+    position: { x: number, y: number }
+  }]
+}
+```
+
+### Benefits
+- **Complete Recreation**: Workspace can be fully reconstructed from deployed workflow
+- **Visual Layout Preserved**: Node positions and workspace dimensions stored
+- **Natural Language Included**: All rule text is preserved for reference
+- **Connection Map**: All node connections are documented
+- **Metadata Enriched**: Workflows now contain context about their visual design
+
+### Files Modified
+- `components/Workspace.tsx` - Added workspace structure capture and metadata injection
+
+**Completion Time:** Current  
+**Result:** Workspace structure successfully added to workflow deployments

@@ -1,5 +1,48 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## ControlOps UI - Workflow Designer
+
+A visual workflow designer that allows you to create, connect, and deploy automation workflows using natural language rules.
+
+### Features
+
+- **Drag-and-Drop Interface**: Visual workspace for building workflows
+- **Natural Language Rules**: Write automation rules in plain English
+- **Workspace Structure Persistence**: Complete workspace layout saved with deployments
+- **Dynamic Streams**: Auto-generate streams from actor connections
+- **Real-time Validation**: Validate rules before deployment
+
+### Workflow Deployment with Workspace Structure
+
+When you click **"Deploy Rules"**, the system now captures and saves:
+
+1. **Complete Node Layout**: All actors, streams, and rules with their exact positions
+2. **Connections**: All edges between nodes
+3. **Workspace Metadata**: Title, description, position, and size
+4. **Natural Language Rules**: All rule text preserved for future reference
+
+This workspace structure is saved in the workflow's `metadata.workspace_structure` field, allowing you to:
+- Recreate the exact visual layout later
+- Understand the workflow's design context
+- Share workspace configurations
+- Track changes to visual workflow design
+
+### Workspace Structure Format
+
+```typescript
+metadata: {
+  workspace_structure: {
+    id: string,
+    title: string,
+    description: string,
+    nodes: [...],    // All nodes with positions
+    edges: [...],    // All connections
+    layout: {...},   // Workspace window layout
+    rules: [...]     // Natural language rules
+  }
+}
+```
+
 ## Getting Started
 
 First, run the development server:

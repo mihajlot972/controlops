@@ -929,6 +929,48 @@ export const Workspace: React.FC<WorkspaceProps> = ({
     }
   };
 
+  // Helper function to build workspace structure
+  const buildWorkspaceStructure = () => {
+    return {
+      id,
+      title,
+      description,
+      nodes: nodes.map(node => ({
+        id: node.id,
+        type: node.type,
+        position: node.position,
+        data: {
+          label: node.data.label,
+          type: node.data.type,
+          originalId: node.data.originalId,
+          text: node.data.text, // Rule text if it's a rule node
+          streamId: node.data.streamId,
+          isConnected: node.data.isConnected,
+          description: node.data.description,
+          actorType: node.data.actorType,
+        },
+      })),
+      edges: edges.map(edge => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        sourceHandle: edge.sourceHandle,
+        targetHandle: edge.targetHandle,
+      })),
+      layout: {
+        position,
+        size,
+      },
+      rules: nodes
+        .filter(node => node.type === 'rule')
+        .map(node => ({
+          nodeId: node.id,
+          text: node.data?.text || '',
+          position: node.position,
+        })),
+    };
+  };
+
   // Deploy all rule nodes in the workspace
   const handleDeployWorkspace = async () => {
     const ruleNodes = nodes.filter(node => node.type === 'rule');
@@ -946,6 +988,9 @@ export const Workspace: React.FC<WorkspaceProps> = ({
     setDeployResults([]);
     
     const results: Array<DeployWorkflowResponse & { ruleText?: string }> = [];
+    
+    // Build the workspace structure to include in each workflow
+    const workspaceStructure = buildWorkspaceStructure();
     
     for (const node of ruleNodes) {
       const ruleText = node.data?.text?.trim();
@@ -989,8 +1034,17 @@ export const Workspace: React.FC<WorkspaceProps> = ({
           continue;
         }
         
-        // Deploy the validated workflow
-        const deployResult = await deployWorkflow(validationResult.workflow);
+        // Add workspace structure to the workflow metadata
+        const workflowWithStructure = {
+          ...validationResult.workflow,
+          metadata: {
+            ...(validationResult.workflow.metadata || {}),
+            workspace_structure: workspaceStructure,
+          },
+        };
+        
+        // Deploy the validated workflow with workspace structure
+        const deployResult = await deployWorkflow(workflowWithStructure);
         results.push({
           ...deployResult,
           ruleText,
