@@ -20,7 +20,7 @@ import 'reactflow/dist/style.css';
 import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
-import { createDTO, createStream, startConsumer, validateWithCompiler, deployWorkflow, type ActorItem, type CompilerResponse, type DeployWorkflowResponse } from '../lib/api';
+import { createDTO, createStream, startConsumer, validateWithCompiler, deployWorkflow, fetchDTO, type ActorItem, type CompilerResponse, type DeployWorkflowResponse, type StreamItem } from '../lib/api';
 
 // Custom Rule Node Component
 const RuleNode = ({ data, id }: { data: any; id: string }) => {
@@ -459,6 +459,8 @@ const StandardNode = ({ data }: { data: any }) => {
 // Stream Node Component
 const StreamNode = ({ data }: { data: any }) => {
   const [showPopup, setShowPopup] = useState(false);
+  const [dtoSchema, setDtoSchema] = useState<any>(null);
+  const [isLoadingDTO, setIsLoadingDTO] = useState(false);
 
   const getStyles = () => {
     if (data.error) {
@@ -475,7 +477,7 @@ const StreamNode = ({ data }: { data: any }) => {
         text: 'text-blue-600',
         icon: <Loader2 className="w-8 h-8 animate-spin" />
       };
-    } else if (data.isConnected) {
+    } else if (data.isConnected || data.isPreExisting) {
       return {
         border: 'border-green-400',
         bg: 'bg-green-50',
@@ -483,7 +485,7 @@ const StreamNode = ({ data }: { data: any }) => {
         icon: <CheckCircle2 className="w-8 h-8" />
       };
     } else {
-      // Unconnected - waiting for actor
+      // Unconnected - waiting for actor (only for generic streams)
       return {
         border: 'border-yellow-400 animate-pulse',
         bg: 'bg-yellow-50',
@@ -495,10 +497,25 @@ const StreamNode = ({ data }: { data: any }) => {
 
   const styles = getStyles();
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (data.isConnected || data.originalId !== 'generic-stream') {
+    const canShowPopup = data.isConnected || data.isPreExisting || data.originalId !== 'generic-stream';
+    
+    if (canShowPopup) {
       setShowPopup(!showPopup);
+      
+      // Fetch DTO schema if we don't have it yet and the stream has a DTO
+      if (!showPopup && !dtoSchema && data.dtoId) {
+        setIsLoadingDTO(true);
+        try {
+          const dtoResponse = await fetchDTO(data.dtoId);
+          setDtoSchema(dtoResponse.data.schema);
+        } catch (error) {
+          console.error('Failed to fetch DTO schema:', error);
+        } finally {
+          setIsLoadingDTO(false);
+        }
+      }
     }
   };
 
@@ -506,7 +523,7 @@ const StreamNode = ({ data }: { data: any }) => {
     <div className="relative">
       <div 
         className={`bg-white border-2 rounded-lg p-3 shadow-lg relative ${styles.border} ${
-          (data.isConnected || data.originalId !== 'generic-stream') ? 'cursor-pointer hover:shadow-xl transition-shadow' : ''
+          (data.isConnected || data.isPreExisting || data.originalId !== 'generic-stream') ? 'cursor-pointer hover:shadow-xl transition-shadow' : ''
         }`}
         onClick={handleClick}
       >
@@ -514,7 +531,7 @@ const StreamNode = ({ data }: { data: any }) => {
         <Handle
           type="target"
           position={Position.Left}
-          className={`w-3 h-3 border-2 border-white ${data.isConnected ? 'bg-green-400' : 'bg-yellow-400'}`}
+          className={`w-3 h-3 border-2 border-white ${(data.isConnected || data.isPreExisting) ? 'bg-green-400' : 'bg-yellow-400'}`}
         />
         
         <div className={`flex flex-col items-center gap-2 ${styles.bg} rounded p-2`}>
@@ -522,13 +539,13 @@ const StreamNode = ({ data }: { data: any }) => {
             {styles.icon}
           </div>
           <span className="text-xs font-semibold">{data.label}</span>
-          {data.streamId && (
-            <span className="text-[10px] text-gray-500">{data.streamId}</span>
+          {(data.streamId || data.originalId) && (
+            <span className="text-[10px] text-gray-500">{data.streamId || data.originalId}</span>
           )}
           {data.error && (
             <span className="text-[10px] text-red-600 text-center max-w-[150px]">{data.error}</span>
           )}
-          {!data.isConnected && !data.isProcessing && !data.error && (
+          {!data.isConnected && !data.isPreExisting && !data.isProcessing && !data.error && data.originalId === 'generic-stream' && (
             <span className="text-[10px] text-yellow-600 text-center">Waiting for actor...</span>
           )}
           {data.isProcessing && (
@@ -540,13 +557,13 @@ const StreamNode = ({ data }: { data: any }) => {
         <Handle
           type="source"
           position={Position.Right}
-          className={`w-3 h-3 border-2 border-white ${data.isConnected ? 'bg-green-400' : 'bg-yellow-400'}`}
+          className={`w-3 h-3 border-2 border-white ${(data.isConnected || data.isPreExisting) ? 'bg-green-400' : 'bg-yellow-400'}`}
         />
       </div>
 
       {/* Info Popup */}
-      {showPopup && (data.isConnected || data.originalId !== 'generic-stream') && (
-        <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 bg-white border-2 border-green-400 rounded-lg shadow-2xl p-3 min-w-[280px] max-w-[400px] z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+      {showPopup && (data.isConnected || data.isPreExisting || data.originalId !== 'generic-stream') && (
+        <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 bg-white border-2 border-green-400 rounded-lg shadow-2xl p-3 min-w-[320px] max-w-[450px] z-50 animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="flex justify-between items-start mb-2">
             <h4 className="text-sm font-bold text-green-700">Stream Details</h4>
             <button
@@ -559,7 +576,7 @@ const StreamNode = ({ data }: { data: any }) => {
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2 text-xs max-h-[400px] overflow-y-auto">
             <div>
               <span className="font-semibold text-gray-700">Stream ID:</span>
               <p className="text-green-600 font-mono text-[11px] bg-green-50 p-1 rounded mt-1">
@@ -575,12 +592,12 @@ const StreamNode = ({ data }: { data: any }) => {
             <div>
               <span className="font-semibold text-gray-700">Status:</span>
               <span className={`ml-2 px-2 py-0.5 rounded text-[10px] font-semibold ${
-                data.isConnected ? 'bg-green-100 text-green-700' :
+                (data.isConnected || data.isPreExisting) ? 'bg-green-100 text-green-700' :
                 data.isProcessing ? 'bg-blue-100 text-blue-700' :
                 data.error ? 'bg-red-100 text-red-700' :
                 'bg-yellow-100 text-yellow-700'
               }`}>
-                {data.isConnected ? 'Connected' :
+                {(data.isConnected || data.isPreExisting) ? 'Ready' :
                  data.isProcessing ? 'Processing' :
                  data.error ? 'Error' :
                  'Waiting'}
@@ -590,6 +607,46 @@ const StreamNode = ({ data }: { data: any }) => {
               <div>
                 <span className="font-semibold text-gray-700">Batch Size:</span>
                 <span className="text-gray-600 ml-2">{data.batch_size}</span>
+              </div>
+            )}
+            
+            {/* Event Structure - DTO Schema */}
+            {data.dtoId && (
+              <div className="border-t border-green-200 pt-2 mt-2">
+                <span className="font-semibold text-green-700 block mb-2">Event Structure:</span>
+                {isLoadingDTO ? (
+                  <div className="flex items-center justify-center p-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-green-600" />
+                    <span className="ml-2 text-xs text-gray-600">Loading schema...</span>
+                  </div>
+                ) : dtoSchema?.properties ? (
+                  <div className="space-y-1.5 bg-green-50 p-2 rounded">
+                    {Object.entries(dtoSchema.properties).map(([key, schema]: [string, any]) => (
+                      <div key={key} className="flex items-start gap-2">
+                        <span className="font-mono text-[11px] text-green-700 font-semibold">{key}</span>
+                        <div className="flex-1">
+                          <span className="text-[10px] text-gray-600 bg-white px-1.5 py-0.5 rounded border border-gray-200">
+                            {schema.type || 'any'}
+                          </span>
+                          {dtoSchema.required?.includes(key) && (
+                            <span className="text-[10px] text-red-600 ml-1 font-semibold">*</span>
+                          )}
+                          {schema.description && (
+                            <p className="text-[10px] text-gray-500 mt-0.5">{schema.description}</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : dtoSchema ? (
+                  <div className="bg-green-50 p-2 rounded">
+                    <pre className="text-[10px] text-gray-600 font-mono overflow-auto max-h-32">
+                      {JSON.stringify(dtoSchema, null, 2)}
+                    </pre>
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500 italic">No schema available</p>
+                )}
               </div>
             )}
           </div>
@@ -616,6 +673,9 @@ interface WorkspaceProps {
   description: string;
   onDescriptionChange: (id: string, description: string) => void;
   actors: ActorItem[];
+  initialNodes?: any[];
+  initialEdges?: any[];
+  workflowId?: string;
 }
 
 export const Workspace: React.FC<WorkspaceProps> = ({
@@ -629,6 +689,9 @@ export const Workspace: React.FC<WorkspaceProps> = ({
   description,
   onDescriptionChange,
   actors,
+  initialNodes = [],
+  initialEdges = [],
+  workflowId,
 }) => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -638,6 +701,28 @@ export const Workspace: React.FC<WorkspaceProps> = ({
   const [deployResults, setDeployResults] = useState<Array<DeployWorkflowResponse & { ruleText?: string }>>([]);
   const [isDeploying, setIsDeploying] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  // Initialize nodes and edges from workflow metadata
+  useEffect(() => {
+    if (!isInitialized && initialNodes.length > 0) {
+      // Convert stored node data back to React Flow nodes with proper handlers
+      const convertedNodes = initialNodes.map(node => ({
+        ...node,
+        data: {
+          ...node.data,
+          // Re-add handlers for rule nodes
+          onTextChange: node.type === 'rule' ? handleRuleTextChange : undefined,
+          workspaceNodes: node.type === 'rule' ? nodes : undefined,
+          workspaceActors: node.type === 'rule' ? actors : undefined,
+        },
+      }));
+      
+      setNodes(convertedNodes);
+      setEdges(initialEdges);
+      setIsInitialized(true);
+    }
+  }, [isInitialized, initialNodes, initialEdges, setNodes, setEdges, actors]);
 
   const onConnect = useCallback(
     (params: Connection) => {
@@ -785,6 +870,13 @@ export const Workspace: React.FC<WorkspaceProps> = ({
         ? actors.find(a => a.actor_id === itemData.id)
         : null;
 
+      // Check if this is a pre-existing stream (not generic-stream)
+      const isPreExistingStream = itemData.type === 'stream' && itemData.id !== 'generic-stream';
+      
+      // Get stream metadata from drag data
+      const streamDTO = (itemData as any).streamDTO;
+      const streamBatchSize = (itemData as any).streamBatchSize;
+
       const newNode: Node = {
         id: uuidv4(),
         type: nodeType,
@@ -804,10 +896,13 @@ export const Workspace: React.FC<WorkspaceProps> = ({
           input_schema: actorDetails?.input_schema,
           output_schema: actorDetails?.output_schema,
           // Stream-specific data
-          isConnected: itemData.type === 'stream' ? false : undefined,
+          isPreExisting: isPreExistingStream,
+          isConnected: itemData.type === 'stream' && !isPreExistingStream ? false : undefined,
           isProcessing: itemData.type === 'stream' ? false : undefined,
           error: undefined,
           streamId: undefined,
+          dtoId: streamDTO, // Pass DTO ID for pre-existing streams
+          batch_size: streamBatchSize, // Pass batch size for pre-existing streams
         },
       };
 

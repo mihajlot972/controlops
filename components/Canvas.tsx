@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import Workspace from './Workspace';
-import { Plus } from 'lucide-react';
+import { Plus, Loader2, AlertTriangle } from 'lucide-react';
 import { useActors } from '../hooks/useActors';
+import { fetchWorkflows, type WorkflowItem } from '../lib/api';
 
 interface WorkspaceData {
   id: string;
@@ -12,6 +13,9 @@ interface WorkspaceData {
   position: { x: number; y: number };
   size: { width: number; height: number };
   description: string;
+  initialNodes?: any[];
+  initialEdges?: any[];
+  workflowId?: string;
 }
 
 interface CanvasProps {
@@ -19,19 +23,75 @@ interface CanvasProps {
 }
 
 export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
-  const [workspaces, setWorkspaces] = useState<WorkspaceData[]>([
-    {
-      id: uuidv4(),
-      title: 'Workspace 1',
-      position: { x: 300, y: 100 },
-      size: { width: 600, height: 400 },
-      description: '',
-    },
-  ]);
-  const [nextWorkspaceNumber, setNextWorkspaceNumber] = useState(2);
+  const [workspaces, setWorkspaces] = useState<WorkspaceData[]>([]);
+  const [nextWorkspaceNumber, setNextWorkspaceNumber] = useState(1);
+  const [isLoadingWorkflows, setIsLoadingWorkflows] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   
   // Fetch actors to pass down to workspaces
   const { actors } = useActors();
+
+  // Load workflows on mount
+  useEffect(() => {
+    loadWorkflowsAsWorkspaces();
+  }, []);
+
+  const loadWorkflowsAsWorkspaces = async () => {
+    try {
+      setIsLoadingWorkflows(true);
+      setLoadError(null);
+      
+      const response = await fetchWorkflows();
+      
+      if (response.success && response.data.length > 0) {
+        // Convert workflows with workspace_structure into workspaces
+        const loadedWorkspaces: WorkspaceData[] = response.data
+          .filter(workflow => workflow.metadata?.workspace_structure)
+          .map(workflow => {
+            const structure = workflow.metadata!.workspace_structure!;
+            return {
+              id: structure.id || uuidv4(),
+              title: structure.title || workflow.name,
+              position: structure.layout?.position || { x: 300, y: 100 },
+              size: structure.layout?.size || { width: 800, height: 570 },
+              description: structure.description || workflow.description,
+              initialNodes: structure.nodes || [],
+              initialEdges: structure.edges || [],
+              workflowId: workflow.workflow_id,
+            };
+          });
+
+        if (loadedWorkspaces.length > 0) {
+          setWorkspaces(loadedWorkspaces);
+          setNextWorkspaceNumber(loadedWorkspaces.length + 1);
+        } else {
+          // No workflows with workspace structure, create default workspace
+          setWorkspaces([createDefaultWorkspace()]);
+          setNextWorkspaceNumber(2);
+        }
+      } else {
+        // No workflows found, create default workspace
+        setWorkspaces([createDefaultWorkspace()]);
+        setNextWorkspaceNumber(2);
+      }
+    } catch (error) {
+      console.error('Error loading workflows:', error);
+      setLoadError(error instanceof Error ? error.message : 'Failed to load workflows');
+      // Create default workspace on error
+      setWorkspaces([createDefaultWorkspace()]);
+      setNextWorkspaceNumber(2);
+    } finally {
+      setIsLoadingWorkflows(false);
+    }
+  };
+
+  const createDefaultWorkspace = (): WorkspaceData => ({
+    id: uuidv4(),
+    title: 'Workspace 1',
+    position: { x: 300, y: 100 },
+    size: { width: 600, height: 400 },
+    description: '',
+  });
 
   const handleAddWorkspace = useCallback(() => {
     const newWorkspace: WorkspaceData = {
@@ -110,8 +170,35 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
         </p>
       </div>
 
+      {/* Loading State */}
+      {isLoadingWorkflows && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-50 bg-opacity-90 z-30">
+          <div className="text-center">
+            <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+            <p className="text-lg text-gray-700">Loading workflows...</p>
+          </div>
+        </div>
+      )}
+
+      {/* Error State */}
+      {loadError && (
+        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-40 bg-red-50 border border-red-300 rounded-lg px-4 py-3 shadow-lg flex items-center gap-3 max-w-md">
+          <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-red-800">Failed to load workflows</p>
+            <p className="text-xs text-red-600">{loadError}</p>
+          </div>
+          <button
+            onClick={() => setLoadError(null)}
+            className="text-red-600 hover:text-red-800"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Workspaces */}
-      {workspaces.map((workspace) => (
+      {!isLoadingWorkflows && workspaces.map((workspace) => (
         <Workspace
           key={workspace.id}
           id={workspace.id}
@@ -124,11 +211,14 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
           description={workspace.description}
           onDescriptionChange={handleWorkspaceDescriptionChange}
           actors={actors}
+          initialNodes={workspace.initialNodes}
+          initialEdges={workspace.initialEdges}
+          workflowId={workspace.workflowId}
         />
       ))}
 
       {/* Background helper text when no workspaces */}
-      {workspaces.length === 0 && (
+      {!isLoadingWorkflows && workspaces.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center text-gray-500">
             <h2 className="text-2xl font-semibold mb-2">No Workspaces</h2>

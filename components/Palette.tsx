@@ -147,12 +147,20 @@ export const Palette: React.FC<PaletteProps> = ({
   }, [isDragging, dragOffset, onPositionChange]);
 
   const handleItemDragStart = (e: React.DragEvent, item: PaletteItem) => {
+    // Find the stream data if this is a stream item
+    const streamData = item.type === 'stream' 
+      ? streams.find(s => s.stream_id === item.id)
+      : null;
+    
     // Only serialize the data, not the React component (icon)
     const serializableItem = {
       id: item.id,
       type: item.type,
       label: item.label,
       description: item.description,
+      // Include stream metadata if available
+      streamDTO: streamData?.dto,
+      streamBatchSize: streamData?.batch_size,
     };
     e.dataTransfer.setData('application/json', JSON.stringify(serializableItem));
     e.dataTransfer.effectAllowed = 'copy';

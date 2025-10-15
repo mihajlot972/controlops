@@ -220,3 +220,154 @@ The workspace structure includes:
 
 **Completion Time:** Current  
 **Result:** Workspace structure successfully added to workflow deployments
+
+## Task: Load Workflows from API on Page Load
+
+**Date:** October 14, 2025  
+**Time Started:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Implemented automatic loading of workflows from the backend API (`GET /api/workflows`) when the workflow page loads. Workflows with `workspace_structure` metadata are reconstructed as visual workspaces with all their nodes, edges, and layout preserved.
+
+### Changes Made
+
+1. **Added `fetchWorkflows()` API function** in `lib/api.ts`:
+   - Fetches all workflows from `GET /api/workflows`
+   - Returns typed response with workflow metadata
+   - Includes `WorkflowItem` and `WorkflowsResponse` interfaces
+
+2. **Enhanced Canvas Component** (`components/Canvas.tsx`):
+   - Added `loadWorkflowsAsWorkspaces()` function to fetch and parse workflows
+   - Added loading state with spinner
+   - Added error handling with alert message
+   - Converts workflow `metadata.workspace_structure` to workspace data
+   - Filters workflows that have workspace structure
+   - Falls back to creating default workspace if no workflows found
+
+3. **Enhanced Workspace Component** (`components/Workspace.tsx`):
+   - Added `initialNodes`, `initialEdges`, and `workflowId` props
+   - Added initialization effect to restore nodes and edges from metadata
+   - Properly restores rule node handlers and workspace context
+   - Maintains backward compatibility with empty workspaces
+
+### User Experience
+
+When the workflow page loads:
+1. **Loading indicator** appears while fetching workflows
+2. **Workflows are converted** to visual workspaces automatically
+3. **All nodes restored** with exact positions and connections
+4. **Rule text preserved** and displayed in rule nodes
+5. **Workspace layout** (position, size) exactly as saved
+6. **Error handling** with user-friendly messages
+7. **Fallback** creates default workspace if no workflows exist
+
+### Features
+- ✅ Automatic workflow loading on mount
+- ✅ Multiple workspaces from multiple workflows
+- ✅ Complete visual state restoration
+- ✅ Loading and error states
+- ✅ Graceful fallback to empty workspace
+- ✅ Preserves workflow IDs for reference
+
+### Files Modified
+- `lib/api.ts` - Added `fetchWorkflows()` function and types
+- `components/Canvas.tsx` - Added workflow loading logic
+- `components/Workspace.tsx` - Added initialization from saved structure
+
+### API Integration
+- **Endpoint**: `GET http://localhost:3000/api/workflows`
+- **Response Format**: `{ success: boolean, data: WorkflowItem[] }`
+- **Metadata Used**: `workflow.metadata.workspace_structure`
+
+**Completion Time:** Current  
+**Result:** Workflows now automatically load and display as workspaces on page load
+
+## Task: Show Event Structure for Pre-Existing Streams
+
+**Date:** October 14, 2025  
+**Time Started:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Enhanced stream nodes to differentiate between generic streams (Data Stream) and pre-existing streams. Pre-existing streams now display as "Ready" and show their event structure (DTO schema) when clicked, instead of showing "Waiting for actor...".
+
+### Changes Made
+
+1. **Updated `lib/api.ts`**:
+   - Added `fetchDTO()` function to fetch DTO schemas by ID
+   - Added `DTOResponse` interface for type safety
+   - Enables dynamic retrieval of event structures
+
+2. **Enhanced StreamNode Component** in `components/Workspace.tsx`:
+   - Added `isPreExisting` flag to distinguish pre-existing streams from generic streams
+   - Added state for DTO schema loading and display
+   - Modified `getStyles()` to show green/ready state for pre-existing streams
+   - Updated click handler to fetch DTO schema on first click
+   - Added "Event Structure" section in popup showing:
+     - Property names and types
+     - Required field indicators
+     - Property descriptions
+     - Loading state while fetching schema
+   - Only shows "Waiting for actor..." for generic streams
+
+3. **Updated Palette** (`components/Palette.tsx`):
+   - Enhanced drag data to include stream metadata
+   - Passes `streamDTO` (DTO ID) and `streamBatchSize` during drag-and-drop
+   - Enables workspace to receive complete stream information
+
+4. **Modified handleDrop** in `components/Workspace.tsx`:
+   - Detects pre-existing streams (non-generic-stream items)
+   - Extracts stream metadata from drag data
+   - Sets `isPreExisting`, `dtoId`, and `batch_size` in node data
+   - Ensures pre-existing streams are immediately usable
+
+### User Experience
+
+**Before:**
+- All streams showed "Waiting for actor..." message
+- Pre-existing streams appeared incomplete/unusable
+- No way to view event structure
+
+**After:**
+- Generic "Data Stream" shows yellow with "Waiting for actor..." (unchanged)
+- Pre-existing streams show green with "Ready" status
+- Clicking pre-existing streams displays:
+  - Stream ID
+  - Description
+  - Status (Ready)
+  - Batch size
+  - **Event Structure** with full DTO schema
+    - Field names
+    - Field types
+    - Required field markers
+    - Field descriptions
+
+### Technical Details
+
+**Stream States:**
+1. **Generic Stream** (`generic-stream`):
+   - Yellow border with pulse animation
+   - "Waiting for actor..." message
+   - Becomes connected when actor is attached
+
+2. **Pre-Existing Stream** (any stream_id from backend):
+   - Green border (ready state)
+   - "Ready" status
+   - Includes DTO ID for schema fetching
+   - Immediately usable in rules
+
+**Event Structure Display:**
+- Fetched lazily on first popup open
+- Shows loading spinner during fetch
+- Displays properties in structured format
+- Handles various schema types gracefully
+- Fallback to JSON display for complex schemas
+
+### Files Modified
+- `lib/api.ts` - Added DTO fetching capability
+- `components/Workspace.tsx` - Enhanced stream node logic and display
+- `components/Palette.tsx` - Added stream metadata to drag data
+
+**Completion Time:** Current  
+**Result:** Pre-existing streams now correctly display as ready and show their event structure when clicked

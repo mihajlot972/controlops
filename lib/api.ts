@@ -43,6 +43,28 @@ export async function fetchStreams(): Promise<StreamsResponse> {
   return response.json();
 }
 
+/**
+ * Fetch a specific DTO schema by dto_id
+ */
+export interface DTOResponse {
+  success: boolean;
+  data: {
+    dto_id: string;
+    description: string;
+    schema: DTOSchema;
+  };
+}
+
+export async function fetchDTO(dtoId: string): Promise<DTOResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/dtos/${dtoId}`);
+  
+  if (!response.ok) {
+    throw new Error(`Failed to fetch DTO: ${response.status} ${response.statusText}`);
+  }
+  
+  return response.json();
+}
+
 export interface ActorTypeItem {
   type: string;
   implemented: boolean;
@@ -484,6 +506,62 @@ export async function deployWorkflow(workflow: DeployWorkflowRequest): Promise<D
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
       throw new Error(errorData.message || 'Failed to deploy workflow');
+    }
+    
+    return response.json();
+  } catch (error) {
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new Error(`Cannot connect to backend at ${API_BASE_URL}.`);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Fetch all workflows from the API
+ */
+export interface WorkflowItem {
+  workflow_id: string;
+  name: string;
+  description: string;
+  stream: string;
+  enabled: boolean;
+  version: string;
+  pipeline: any[];
+  metadata?: {
+    workspace_structure?: {
+      id: string;
+      title: string;
+      description: string;
+      nodes: any[];
+      edges: any[];
+      layout: {
+        position: { x: number; y: number };
+        size: { width: number; height: number };
+      };
+      rules: any[];
+    };
+    [key: string]: any;
+  };
+}
+
+export interface WorkflowsResponse {
+  success: boolean;
+  data: WorkflowItem[];
+}
+
+export async function fetchWorkflows(): Promise<WorkflowsResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/workflows`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+  
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: `HTTP Error: ${response.status} ${response.statusText}` }));
+      throw new Error(errorData.message || 'Failed to fetch workflows');
     }
     
     return response.json();
