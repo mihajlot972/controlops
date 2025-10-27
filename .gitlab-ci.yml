@@ -53,9 +53,9 @@ deploy_staging:
     - apk add --update bash openssh sshpass
     - timestamp=$(date +"%d_%b_%y_%H_%M_%S")
     - |
-      if sshpass -p $STG_AI_VM_PWD ssh $STG_AI_VM_USER@$STG_AI_VM_IP "[ -f /home/nicolasf/docker/tenants/controlops/docker-compose.yml ]"; then
+      if sshpass -p $STG_AI_VM_PWD ssh $STG_AI_VM_USER@$STG_AI_VM_IP "[ -f /home/stg-docker01/docker/tenants/controlops/docker-compose.yml ]"; then
           timestamp=$(date +"%d_%b_%y_%H_%M_%S")
-          sshpass -p $STG_AI_VM_PWD ssh $STG_AI_VM_USER@$STG_AI_VM_IP "cp /home/nicolasf/docker/tenants/controlops/docker-compose.yml /home/nicolasf/docker/tenants/controlops/backup/docker-compose_backup_$timestamp.yml"
+          sshpass -p $STG_AI_VM_PWD ssh $STG_AI_VM_USER@$STG_AI_VM_IP "cp /home/stg-docker01/docker/tenants/controlops/docker-compose.yml /home/nicolasf/docker/tenants/controlops/backup/docker-compose_backup_$timestamp.yml"
       fi
     #- sshpass -p $STG_FABREQ_PWD scp docker/development/docker-compose-stg.yml $STG_FABREQ_USER@$STG_FABREQ_IP:/home/nicolasf/docker/tenants/controlops/docker-compose.yml
     # - sshpass -p $STG_FABREQ_PWD scp -r docker/configurations/tenants/*fabreq-v2* $STG_FABREQ_USER@$STG_FABREQ_IP:$FABREQ_STG_TARGET_DOCKER_DIR
