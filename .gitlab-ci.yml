@@ -59,7 +59,7 @@ deploy_staging:
       fi
     #- sshpass -p $STG_FABREQ_PWD scp docker/development/docker-compose-stg.yml $STG_FABREQ_USER@$STG_FABREQ_IP:/home/nicolasf/docker/tenants/controlops/docker-compose.yml
     # - sshpass -p $STG_FABREQ_PWD scp -r docker/configurations/tenants/*fabreq-v2* $STG_FABREQ_USER@$STG_FABREQ_IP:$FABREQ_STG_TARGET_DOCKER_DIR
-    - sshpass -p $STG_AI_VM_PWD ssh $STG_AI_VM_USER@$STG_AI_VM_IP "cd /home/stg-docker01/docker/tenants/tenants/controlops && docker compose pull controlops_ui && docker compose up -d controlops_ui"
+    - sshpass -p $STG_AI_VM_PWD ssh $STG_AI_VM_USER@$STG_AI_VM_IP "cd /home/stg-docker01/docker/tenants/controlops && docker compose pull controlops_ui && docker compose up -d controlops_ui"
     - echo "~~~~ Staging deployment Job completed ~~~~~"
   when: manual
   rules:
