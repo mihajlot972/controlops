@@ -27,7 +27,7 @@
     COPY --from=builder /app/package*.json ./
     
     EXPOSE 3000
-    
+    ENV NEXT_PUBLIC_API_URL=https://acetaxi-controlops-b.qryde.net
     # Start Next.js in production mode
     CMD ["npm", "start"]
     
