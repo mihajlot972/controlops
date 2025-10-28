@@ -25,7 +25,7 @@ build:
     - staging      
   script:
     - echo "builiding $IMAGE"
-    - docker build -f Dockerfile -t $IMAGE .
+    - docker build --build-arg NEXT_PUBLIC_API_URL=https://acetaxi-controlops-b.qryde.net -t $IMAGE .
     - echo "Logging in to remote Repo"
     - docker login -u "$OCI_REGISTRY_USER" -p "$OCI_REGISTRY_PASSWORD" $OCI_REGISTRY
     - echo "pushing Image $IMAGE"

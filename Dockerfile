@@ -3,9 +3,15 @@
 
     WORKDIR /app
     
+    # Pass API URL as build argument and set as env for Next.js
+    ARG NEXT_PUBLIC_API_URL
+    ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+    
+    # Install dependencies
     COPY package*.json ./
     RUN npm install --legacy-peer-deps
     
+    # Copy source code
     COPY . .
     
     # Build Next.js app
@@ -27,7 +33,7 @@
     COPY --from=builder /app/package*.json ./
     
     EXPOSE 3000
-    ENV NEXT_PUBLIC_API_URL=https://acetaxi-controlops-b.qryde.net
+       
     # Start Next.js in production mode
     CMD ["npm", "start"]
     
