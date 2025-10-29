@@ -53,7 +53,8 @@ export const CreateActorModal: React.FC<CreateActorModalProps> = ({
         actorType: 'oracle',
         context: {
           database: DATABASE_CONFIG
-        }
+        },
+        desiredActorId: `actor_${Date.now()}`
       };
 
       const aiResponse = await generateActorWithAI(AI_ACTOR_GENERATOR_URL, aiRequest);
@@ -68,8 +69,17 @@ export const CreateActorModal: React.FC<CreateActorModalProps> = ({
         type: aiResponse.actor.type as 'http' | 'oracle',
         description: aiResponse.actor.description,
         config: aiResponse.actor.config,
-        input_schema: aiResponse.actor.input_schema,
-        output_schema: aiResponse.actor.output_schema
+        input_schema: aiResponse.actor.input_schema as {
+          type: string;
+          properties?: Record<string, unknown>;
+          required?: string[];
+          additionalProperties?: boolean;
+        },
+        output_schema: aiResponse.actor.output_schema as {
+          type: string;
+          properties?: Record<string, unknown>;
+          required?: string[];
+        }
       };
 
       await createActor(actorRequest);

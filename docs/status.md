@@ -371,3 +371,26 @@ Enhanced stream nodes to differentiate between generic streams (Data Stream) and
 
 **Completion Time:** Current  
 **Result:** Pre-existing streams now correctly display as ready and show their event structure when clicked
+
+## Task: Fix Docker Build TypeScript Error
+
+**Date:** October 29, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Fixed TypeScript compilation error during Docker build where `AIActorGeneratorRequest` was missing required `desiredActorId` field.
+
+### Changes Made
+1. **Added `desiredActorId` field** to AI request in `CreateActorModal.tsx`:
+   - Auto-generates ID using timestamp: `actor_${Date.now()}`
+   - Satisfies `AIActorGeneratorRequest` type requirements
+
+2. **Fixed schema type assertions**:
+   - Cast `input_schema` and `output_schema` to proper types
+   - Ensures compatibility with `CreateActorRequest` interface
+
+### Files Modified
+- `components/CreateActorModal.tsx` - Added missing field and type assertions
+
+**Result:** Docker build now passes TypeScript validation
