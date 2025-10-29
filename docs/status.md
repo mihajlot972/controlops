@@ -394,3 +394,22 @@ Fixed TypeScript compilation error during Docker build where `AIActorGeneratorRe
 - `components/CreateActorModal.tsx` - Added missing field and type assertions
 
 **Result:** Docker build now passes TypeScript validation
+
+## Task: Update Create Data Object Modal Terminology and Placeholder
+
+**Date:** October 29, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Updated the terminology in the Create Data Object modal to improve consistency and clarity.
+
+### Changes Made
+1. **Updated button text** from "Generate Actor" to "Generate Data Object"
+2. **Updated placeholder text** from "e.g., Get all tickets from the ask table" to "e.g., Get all tickets"
+3. **Updated success message** from "Actor generated and created successfully!" to "Data object generated and created successfully!"
+
+### Files Modified
+- `components/CreateActorModal.tsx` - Updated terminology and placeholder
+
+**Result:** Create Data Object modal terminology updated for better UX

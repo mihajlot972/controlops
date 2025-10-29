@@ -126,7 +126,7 @@ export const CreateActorModal: React.FC<CreateActorModalProps> = ({
           <div className="p-4 bg-green-50 border-b border-green-200">
             <div className="flex items-center gap-2 text-green-700">
               <CheckCircle className="w-5 h-5" />
-              <span className="font-medium">Actor generated and created successfully!</span>
+              <span className="font-medium">Data object generated and created successfully!</span>
             </div>
           </div>
         )}
@@ -166,7 +166,7 @@ export const CreateActorModal: React.FC<CreateActorModalProps> = ({
               <textarea
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="e.g., Get all tickets from the ask table"
+                placeholder="e.g., Get all tickets"
                 rows={4}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-400"
                 disabled={isLoading}
@@ -202,7 +202,7 @@ export const CreateActorModal: React.FC<CreateActorModalProps> = ({
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                Generate Actor
+                Generate Data Object
               </>
             )}
           </button>
