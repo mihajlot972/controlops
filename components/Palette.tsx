@@ -247,7 +247,7 @@ export const Palette: React.FC<PaletteProps> = ({
                   <div className="text-gray-600">
                     {item.icon}
                   </div>
-                  <span className="text-sm text-gray-700 select-none">
+                  <span className="text-sm text-gray-700 select-none truncate">
                     {item.label}
                   </span>
                 </div>
@@ -268,7 +268,7 @@ export const Palette: React.FC<PaletteProps> = ({
             <div className="text-yellow-600">
               {genericStreamItem.icon}
             </div>
-            <span className="text-sm text-gray-700 select-none">
+            <span className="text-sm text-gray-700 select-none truncate">
               {genericStreamItem.label}
             </span>
           </div>
@@ -286,7 +286,7 @@ export const Palette: React.FC<PaletteProps> = ({
             <div className="text-gray-600">
               {ruleItem.icon}
             </div>
-            <span className="text-sm text-gray-700 select-none">
+            <span className="text-sm text-gray-700 select-none truncate">
               {ruleItem.label}
             </span>
           </div>
@@ -322,7 +322,7 @@ export const Palette: React.FC<PaletteProps> = ({
                   <div className="text-gray-600">
                     {item.icon}
                   </div>
-                  <span className="text-sm text-gray-700 select-none">
+                  <span className="text-sm text-gray-700 select-none truncate">
                     {item.label}
                   </span>
                 </div>

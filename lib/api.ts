@@ -572,3 +572,131 @@ export async function fetchWorkflows(): Promise<WorkflowsResponse> {
     throw error;
   }
 }
+
+// AI Actor Generator Types and Functions
+export interface AIActorGeneratorRequest {
+  question: string;
+  actorType: string;
+  context: {
+    database: {
+      type: string;
+      host: string;
+      port: number;
+      database: string;
+      username: string;
+      password: string;
+    };
+  };
+  desiredActorId: string;
+}
+
+export interface AIActorGeneratorResponse {
+  success: boolean;
+  actor: {
+    actor_id: string;
+    type: string;
+    description: string;
+    config: Record<string, unknown>;
+    input_schema: Record<string, unknown>;
+    output_schema: Record<string, unknown>;
+  };
+  validation: {
+    valid: boolean;
+    errors: string[];
+    warnings: string[];
+    suggestions: string[];
+  };
+  metadata: {
+    tokensUsed: number;
+    generationTime: number;
+    model: string;
+    provider: string;
+    databaseType: string;
+    tablesIntrospected: number;
+  };
+}
+
+/**
+ * Generate an actor using AI from a natural language question
+ */
+export async function generateActorWithAI(
+  apiUrl: string,
+  request: AIActorGeneratorRequest
+): Promise<AIActorGeneratorResponse> {
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ 
+        message: `HTTP Error: ${response.status} ${response.statusText}` 
+      }));
+      throw new Error(errorData.message || 'Failed to generate actor with AI');
+    }
+
+    return response.json();
+  } catch (error) {
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new Error(`Cannot connect to AI actor generator at ${apiUrl}.`);
+    }
+    throw error;
+  }
+}
+
+// Scheduled Streams Types and Functions
+export interface CreateScheduledStreamRequest {
+  schedule_id: string;
+  actor_id: string;
+  stream_id: string;
+  interval: number;
+  enabled: boolean;
+  actor_params?: Record<string, any>;
+  push_mode?: 'individual' | 'batch';
+  max_consecutive_failures?: number;
+  description?: string;
+  enable_deduplication?: boolean;
+  deduplication_ttl?: number;
+}
+
+export interface CreateScheduledStreamResponse {
+  success: boolean;
+  data?: any;
+  message?: string;
+  errors?: string[];
+}
+
+/**
+ * Create a scheduled stream to periodically execute an actor
+ */
+export async function createScheduledStream(
+  request: CreateScheduledStreamRequest
+): Promise<CreateScheduledStreamResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/scheduled-streams`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ 
+        message: `HTTP Error: ${response.status} ${response.statusText}` 
+      }));
+      throw new Error(errorData.message || 'Failed to create scheduled stream');
+    }
+
+    return response.json();
+  } catch (error) {
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new Error(`Cannot connect to backend at ${API_BASE_URL}.`);
+    }
+    throw error;
+  }
+}

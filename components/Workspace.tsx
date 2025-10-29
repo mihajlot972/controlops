@@ -20,7 +20,7 @@ import 'reactflow/dist/style.css';
 import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
-import { createDTO, createStream, startConsumer, validateWithCompiler, deployWorkflow, fetchDTO, type ActorItem, type CompilerResponse, type DeployWorkflowResponse, type StreamItem } from '../lib/api';
+import { createDTO, createStream, startConsumer, validateWithCompiler, deployWorkflow, fetchDTO, createScheduledStream, type ActorItem, type CompilerResponse, type DeployWorkflowResponse, type StreamItem } from '../lib/api';
 
 // Custom Rule Node Component
 const RuleNode = ({ data, id }: { data: any; id: string }) => {
@@ -1140,6 +1140,36 @@ export const Workspace: React.FC<WorkspaceProps> = ({
         
         // Deploy the validated workflow with workspace structure
         const deployResult = await deployWorkflow(workflowWithStructure);
+        
+        // If deployment successful, create scheduled streams for each actor
+        if (deployResult.success) {
+          const actorNodes = nodes.filter((n: Node) => n.data.type === 'actor' && n.data.originalId);
+          
+          for (const actorNode of actorNodes) {
+            try {
+              const actorId = actorNode.data.originalId;
+              const scheduleRequest = {
+                schedule_id: `${actorId}-schedule`,
+                actor_id: actorId,
+                stream_id: `${actorId}:stream`,
+                interval: 10000,
+                enabled: true,
+                actor_params: {},
+                push_mode: 'individual' as const,
+                max_consecutive_failures: 5,
+                description: `Auto-generated schedule for ${actorId}`,
+                enable_deduplication: true,
+                deduplication_ttl: 900
+              };
+              
+              await createScheduledStream(scheduleRequest);
+            } catch (schedError) {
+              console.warn(`Failed to create schedule for ${actorNode.data.originalId}:`, schedError);
+              // Don't fail the deployment if schedule creation fails
+            }
+          }
+        }
+        
         results.push({
           ...deployResult,
           ruleText,
