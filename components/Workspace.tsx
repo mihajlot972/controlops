@@ -1141,11 +1141,29 @@ export const Workspace: React.FC<WorkspaceProps> = ({
         // Deploy the validated workflow with workspace structure
         const deployResult = await deployWorkflow(workflowWithStructure);
         
-        // If deployment successful, create scheduled streams for each actor
+        // If deployment successful, create scheduled streams for data objects that emit events
         if (deployResult.success) {
-          const actorNodes = nodes.filter((n: Node) => n.data.type === 'actor' && n.data.originalId);
+          // Only create schedules for actors that:
+          // 1. Have an output_schema (produce events)
+          // 2. Are connected to a stream (have outgoing edges to stream nodes)
+          const actorNodes = nodes.filter((n: Node) => 
+            n.data.type === 'actor' && 
+            n.data.originalId && 
+            n.data.output_schema
+          );
           
           for (const actorNode of actorNodes) {
+            // Check if this actor is connected to a stream
+            const hasStreamConnection = edges.some(edge => 
+              edge.source === actorNode.id && 
+              nodes.find(n => n.id === edge.target && n.type === 'stream')
+            );
+            
+            if (!hasStreamConnection) {
+              console.log(`Skipping schedule for ${actorNode.data.originalId} - not connected to stream`);
+              continue;
+            }
+            
             try {
               const actorId = actorNode.data.originalId;
               const scheduleRequest = {
@@ -1163,6 +1181,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({
               };
               
               await createScheduledStream(scheduleRequest);
+              console.log(`Created schedule for ${actorId} - connected to stream`);
             } catch (schedError) {
               console.warn(`Failed to create schedule for ${actorNode.data.originalId}:`, schedError);
               // Don't fail the deployment if schedule creation fails

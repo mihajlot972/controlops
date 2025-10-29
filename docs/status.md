@@ -413,3 +413,34 @@ Updated the terminology in the Create Data Object modal to improve consistency a
 - `components/CreateActorModal.tsx` - Updated terminology and placeholder
 
 **Result:** Create Data Object modal terminology updated for better UX
+
+## Task: Fix Scheduled Stream Creation Logic
+
+**Date:** October 29, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Fixed deployment logic to only create scheduled streams for data objects that emit events to streams, instead of creating schedules for all actors in workspace.
+
+### Issue
+- Deployment was creating scheduled streams for ALL actors in workspace
+- Should only create schedules for data objects with output_schema connected to streams
+- Caused unnecessary API calls and potential errors
+
+### Changes Made
+1. **Added output_schema filter** - Only process actors with output_schema (event producers)
+2. **Added stream connection check** - Verify actor has outgoing edge to stream node
+3. **Added logging** - Console logs for skipped/created schedules
+
+### Logic
+```typescript
+// Only create schedules for actors that:
+// 1. Have output_schema (produce events)
+// 2. Are connected to stream (have outgoing edges to stream nodes)
+```
+
+### Files Modified
+- `components/Workspace.tsx` - Enhanced schedule creation logic (lines 1144-1190)
+
+**Result:** Scheduled streams now only created for data objects that emit events to streams
