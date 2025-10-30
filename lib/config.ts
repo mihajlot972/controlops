@@ -9,5 +9,5 @@ export const DATABASE_CONFIG = {
 };
 
 // AI Actor Generator API endpoint
-export const AI_ACTOR_GENERATOR_URL = 'http://localhost:3000/api/api/ai-actor-generator/generate';
+export const AI_ACTOR_GENERATOR_URL = 'https://acetaxi-controlops-b.qryde.net/api/api/ai-actor-generator/generate';
 
