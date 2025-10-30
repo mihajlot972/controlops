@@ -1,8 +1,8 @@
 // Database configuration for AI actor generation
 export const DATABASE_CONFIG = {
   type: 'sqlserver',
-  host: '4.tcp.ngrok.io',
-  port: 15948,
+  host: '192.168.85.194',
+  port: 1433,
   database: 'Qraie',
   username: 'dev',
   password: '#9AhBw@x73Jo'
