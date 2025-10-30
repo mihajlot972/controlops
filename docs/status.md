@@ -1,5 +1,16 @@
 # Development Status Log
 
+## 2025-10-30 - Workspace Tab UI Refactor
+- Moved workspace tabs from left palette to bottom tab bar
+- Show all workspaces in bottom tabs with ability to switch between them
+- Only active workspace visible at a time
+- Removed workspace category from left palette
+- Fixed bottom bar positioning with margin from screen bottom (16px)
+- Moved "Add Workspace" button to bottom bar
+- Changed tabs to rounded design with full borders for better visibility
+- Increased padding (py-3) and spacing (gap-2) for better tab visibility
+- Reason: Better UX for workspace navigation
+
 ## Task: Create Drag-and-Drop Workflow UI with Floating Palette + Floating Workspaces
 
 **Date:** September 23, 2025  
@@ -444,3 +455,261 @@ Fixed deployment logic to only create scheduled streams for data objects that em
 - `components/Workspace.tsx` - Enhanced schedule creation logic (lines 1144-1190)
 
 **Result:** Scheduled streams now only created for data objects that emit events to streams
+
+## Task: Categorize Palette with Dropdown Lists
+
+**Date:** October 30, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Reorganized the left palette into categorized dropdown lists for better organization and navigation.
+
+### Categories
+1. **Data Source** - Contains actors (data objects)
+2. **Queue** - Contains streams (data streams)
+3. **Business Rule** - Contains rule items
+4. **Actions** - Empty (ready for future items)
+5. **Miscellaneous** - Empty (ready for future items)
+6. **Workspace** - Empty (ready for future items)
+
+### Changes Made
+1. **Added category interface** - `PaletteCategory` with id, label, and items
+2. **Added category field** to `PaletteItem` interface
+3. **Added expand/collapse state** - Track which categories are expanded
+4. **Added chevron icons** - ChevronDown/ChevronRight for visual feedback
+5. **Reorganized UI** - Dropdown lists with item counts
+6. **Preserved add buttons** - Plus buttons for Data Source and Queue categories
+
+### Files Modified
+- `components/Palette.tsx` - Complete reorganization with categorized dropdowns
+
+**Result:** Palette now organized into collapsible categories with dropdown lists
+
+## Task: Add Generic SQL Server Data Source with Configuration
+
+**Date:** October 30, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Added a generic "SQL Server" item to the Data Source category that opens a configuration modal when dragged into a workspace, similar to the plus button workflow.
+
+### Changes Made
+1. **Added generic SQL Server item** to Palette with Database icon
+2. **Modified handleDrop** in Workspace to detect generic-sqlserver and open modal
+3. **Added CreateActorModal** to Workspace component
+4. **Added modal state management** - isActorModalOpen and pendingDropPosition
+5. **Categorized send* actors as actions** - senddirectmessage and sendsms now appear in Actions category
+6. **Renamed generic stream** from "Data Stream" to "Queue"
+
+### Features
+- Generic SQL Server appears in Data Source category
+- Drag to workspace opens actor creation modal
+- User configures data object via natural language
+- Modal closes after successful creation
+- Actions category now has plus button for adding action data objects
+
+### Files Modified
+- `components/Palette.tsx` - Added generic SQL Server item, categorization logic
+- `components/Workspace.tsx` - Added modal integration and drop handling
+
+**Result:** Generic SQL Server data source available with drag-to-configure workflow
+
+## Task: Update Generic SQL Server to Show Inline Configuration
+
+**Date:** October 30, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Modified the generic SQL Server node to display "Configure me" message and open an inline configuration field above the node when clicked, instead of using a modal.
+
+### Changes Made
+1. **Created GenericSqlServerNode component** - New specialized node type
+2. **Added inline configuration UI** - Text field appears above node when clicked
+3. **Dashed border styling** - Visual indicator that node needs configuration
+4. **"Configure me" message** - Italic text below the SQL Server icon
+5. **Generate button** - Calls actor generation API directly from node
+6. **Removed modal approach** - No longer opens CreateActorModal on drag
+
+### Features
+- Click node to show/hide configuration field
+- Configuration field appears above the node
+- Natural language prompt input
+- Generate button with loading state
+- Cancel button to close configuration
+- Dashed border indicates unconfigured state
+- Hover effect changes border to blue
+
+### Files Modified
+- `components/Workspace.tsx` - Added GenericSqlServerNode component and registered node type
+
+**Result:** Generic SQL Server now shows inline configuration field when clicked with "Configure me" message
+
+## Task: Connect Generic SQL Server to AI Actor Generator API
+
+**Date:** October 30, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Updated the GenericSqlServerNode to call the correct AI Actor Generator API with proper request format including database context.
+
+### API Integration
+- **Endpoint:** `https://acetaxi-controlops-b.qryde.net/api/api/ai-actor-generator/generate`
+- **Method:** POST
+- **Request Format:**
+```json
+{
+  "question": "Get all students from the student table where department is IT",
+  "actorType": "db",
+  "context": {
+    "database": {
+      "type": "sqlserver",
+      "host": "192.168.85.194",
+      "port": 1433,
+      "database": "Qraie",
+      "username": "dev",
+      "password": "#9AhBw@x73Jo"
+    }
+  },
+  "desiredActorId": "sqlserver.query_<timestamp>"
+}
+```
+
+### Changes Made
+1. **Imported DATABASE_CONFIG** from lib/config.ts
+2. **Imported AI_ACTOR_GENERATOR_URL** from lib/config.ts
+3. **Updated handleConfigSubmit** to use correct API endpoint
+4. **Added proper request body format** with question, actorType, context, and desiredActorId
+5. **Added error handling** with user-friendly alerts
+6. **Auto-generate actor ID** using timestamp: `sqlserver.query_<timestamp>`
+
+### Features
+- Uses database configuration from config file
+- Sends natural language question to AI generator
+- Includes full database context (type, host, port, credentials)
+- Generates unique actor IDs automatically
+- Shows error messages if generation fails
+- Logs success/error to console for debugging
+
+### Files Modified
+- `components/Workspace.tsx` - Updated API call in GenericSqlServerNode
+
+**Result:** Generic SQL Server now calls AI Actor Generator API with correct format and database context
+
+## Task: Show Completed State for Configured SQL Server
+
+**Date:** October 30, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Updated the GenericSqlServerNode to visually indicate when the actor has been successfully generated, showing a "completed" state.
+
+### Visual Changes
+
+**Before Configuration:**
+- Dashed gray border
+- Database icon
+- "Configure me" message in italic
+- Gray connection handles
+- Clickable to open configuration
+
+**After Configuration:**
+- Solid green border
+- Checkmark icon (CheckCircle2)
+- "✓ Configured" message in green
+- Generated actor ID displayed below
+- Green connection handles
+- No longer opens configuration on click
+
+### Changes Made
+1. **Added state tracking** - `isConfigured` and `generatedActorId` states
+2. **Updated visual styling** - Conditional classes based on configuration state
+3. **Changed icon** - Database → CheckCircle2 when configured
+4. **Added status text** - "Configure me" → "✓ Configured"
+5. **Display actor ID** - Shows generated actor ID in small font
+6. **Updated handles** - Gray → Green when configured
+7. **Disabled reconfiguration** - Click does nothing when already configured
+8. **Added handler** - `handleSqlServerConfigured` updates node data
+9. **Persist state** - Configuration state stored in node data
+
+### Features
+- Visual feedback immediately after successful generation
+- Green color scheme indicates success
+- Actor ID visible for reference
+- Configuration locked after generation
+- State persists in node data
+- Smooth transition animation
+
+### Files Modified
+- `components/Workspace.tsx` - Updated GenericSqlServerNode component and added state handler
+
+**Result:** SQL Server node shows clear visual "completed" state after successful actor generation
+
+## Task: Improve SQL Server Node UI After Configuration
+
+**Date:** October 30, 2025  
+**Time:** Current  
+**Status:** ✅ COMPLETED
+
+### Summary
+Enhanced the SQL Server node UI after configuration with database icon and flashing connect edge with queue connection option.
+
+### Changes Made
+1. **Database icon retained** - Keep Database icon instead of changing to person/checkmark icon
+2. **Added flashing connect edge** - Animated gradient line appears on right side when configured
+3. **Added connect button** - Pulsing blue button with "+" icon
+4. **Added connect menu** - Dropdown showing "Connect to Queue" option
+5. **Visual feedback** - Gradient line from green to blue with pulse animation
+6. **Instructional alert** - Guides user to drag from green handle to connect
+
+### Features
+- Database icon shown at all times (configured and unconfigured)
+- Flashing animated edge only visible after configuration
+- Pulsing connect button draws attention
+- Menu with MessageSquare icon and "Connect to Queue" text
+- Smooth animations and transitions
+- z-index management for proper layering
+
+### Files Modified
+- `components/Workspace.tsx` - Enhanced GenericSqlServerNode with connect UI
+
+**Result:** SQL Server node has improved UI with database icon and flashing connect edge after configuration
+
+### Update: Enhanced Draggable Handle
+- Replaced visual-only flashing edge with functional draggable handle
+- Larger blue pulsing handle (5x5) when configured vs small gray handle (3x3) when unconfigured
+- Glow effect with box-shadow for better visibility
+- Hover effects: stops pulsing and scales up 110%
+- Short gradient line connecting node to handle
+- Fully draggable to connect to Queue nodes
+- Removed non-functional connect menu
+
+### Update: Details Menu with Click Button
+- Removed actor ID display from configured node
+- Added "View Details" clickable button below "✓ Configured" status
+- Details menu shows configuration description (the prompt used to generate)
+- "Save to My Custom Objects" button in menu
+- Menu positioned below the button
+- Closes when clicking outside
+- Clean UI with green theme matching configured state
+- Changed from right-click to regular click for better UX (React Flow compatibility)
+
+### Update: Fixed Details Panel Positioning
+- Changed details panel from cursor position to appearing directly above the node
+- Panel now extends from the node with proper centering
+- Added close button (X) to panel
+- Fixed nodrag/nopan classes to prevent React Flow interference
+- Panel appears with slide-in-from-bottom animation
+
+### Update: Improved Queue Node Display
+- Generic queue now shows "Queue" label in bold, larger text (text-sm font-bold)
+- Shows "Waiting for input" in yellow when not connected (text-[11px] font-semibold)
+- Shows "Processing Queue" in blue when creating stream (instead of stream ID)
+- Shows "Ready" in green when connected (no stream ID shown for generic/dynamic streams)
+- Only shows stream ID for pre-existing streams from backend (not generic or dynamically created)
+- Improved text contrast and readability with darker colors (text-yellow-700, text-blue-700, text-green-700)
+- Removed generic-stream ID and dynamically created stream IDs from display

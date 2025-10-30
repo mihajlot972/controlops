@@ -21,6 +21,7 @@ import { Database, MessageSquare, Phone, MessageCircle, User, X, Maximize2, Chec
 import { v4 as uuidv4 } from 'uuid';
 import { PaletteItem } from './Palette';
 import { createDTO, createStream, startConsumer, validateWithCompiler, deployWorkflow, fetchDTO, createScheduledStream, type ActorItem, type CompilerResponse, type DeployWorkflowResponse, type StreamItem } from '../lib/api';
+import { DATABASE_CONFIG, AI_ACTOR_GENERATOR_URL } from '../lib/config';
 
 // Custom Rule Node Component
 const RuleNode = ({ data, id }: { data: any; id: string }) => {
@@ -456,6 +457,271 @@ const StandardNode = ({ data }: { data: any }) => {
   );
 };
 
+// Generic SQL Server Node Component
+const GenericSqlServerNode = ({ data, id }: { data: any; id: string }) => {
+  const [showConfig, setShowConfig] = useState(false);
+  const [configPrompt, setConfigPrompt] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isConfigured, setIsConfigured] = useState(data.isConfigured || false);
+  const [generatedActorId, setGeneratedActorId] = useState(data.generatedActorId || '');
+  const [showContextMenu, setShowContextMenu] = useState(false);
+
+  const handleConfigSubmit = async () => {
+    if (!configPrompt.trim()) return;
+    
+    setIsGenerating(true);
+    try {
+      // Generate a unique actor ID based on the prompt
+      const timestamp = Date.now();
+      const actorId = `sqlserver.query_${timestamp}`;
+      
+      // Step 1: Call the AI actor generator API
+      console.log('Step 1: Calling AI Actor Generator...');
+      const aiResponse = await fetch(AI_ACTOR_GENERATOR_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: configPrompt,
+          actorType: 'db',
+          context: {
+            database: DATABASE_CONFIG
+          },
+          desiredActorId: actorId
+        })
+      });
+
+      if (!aiResponse.ok) {
+        const errorData = await aiResponse.json().catch(() => ({}));
+        console.error('Failed to generate actor with AI:', aiResponse.status, errorData);
+        alert(`Failed to generate actor: ${errorData.message || aiResponse.statusText}`);
+        return;
+      }
+
+      const aiResult = await aiResponse.json();
+      console.log('AI Actor Generator response:', aiResult);
+
+      if (!aiResult.success || !aiResult.actor) {
+        alert('AI Actor Generator did not return a valid actor');
+        return;
+      }
+
+      // Step 2: Create the actor via the actors API
+      console.log('Step 2: Creating actor via actors API...');
+      const createActorResponse = await fetch('http://localhost:3000/api/actors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(aiResult.actor)
+      });
+
+      if (!createActorResponse.ok) {
+        const errorData = await createActorResponse.json().catch(() => ({}));
+        console.error('Failed to create actor:', createActorResponse.status, errorData);
+        alert(`Failed to create actor: ${errorData.message || createActorResponse.statusText}`);
+        return;
+      }
+
+      const createActorResult = await createActorResponse.json();
+      console.log('Actor created successfully:', createActorResult);
+
+      if (!createActorResult.success) {
+        alert('Failed to create actor: ' + (createActorResult.message || 'Unknown error'));
+        return;
+      }
+
+      // Step 3: Mark as configured and update node
+      setIsConfigured(true);
+      setGeneratedActorId(aiResult.actor.actor_id);
+      
+      // Notify parent that actor was created and update node data
+      data.onConfigured?.(id, {
+        ...createActorResult.data,
+        isConfigured: true,
+        generatedActorId: aiResult.actor.actor_id,
+        configPrompt: configPrompt
+      });
+      
+      setShowConfig(false);
+      setConfigPrompt('');
+      
+      alert(`Actor "${aiResult.actor.actor_id}" created successfully!`);
+    } catch (error) {
+      console.error('Error in actor generation process:', error);
+      alert('Failed to generate actor. Please check the console for details.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSaveToCustomObjects = () => {
+    alert('Save to Custom Objects functionality coming soon!');
+    setShowContextMenu(false);
+  };
+
+  // Close context menu when clicking outside
+  React.useEffect(() => {
+    const handleClickOutside = () => setShowContextMenu(false);
+    if (showContextMenu) {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [showContextMenu]);
+
+  return (
+    <div className="relative">
+      {/* Configuration Field Above */}
+      {showConfig && (
+        <div 
+          className="absolute bottom-full mb-2 left-0 w-64 bg-white border-2 border-blue-400 rounded-lg shadow-xl p-3 z-50"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="text-xs font-semibold text-gray-700 mb-2">Configure SQL Server</div>
+          <textarea
+            value={configPrompt}
+            onChange={(e) => setConfigPrompt(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            placeholder="e.g., Get all tickets from the ask table"
+            className="w-full text-xs text-gray-900 border border-gray-300 rounded px-2 py-1.5 focus:outline-none focus:border-blue-400 resize-none"
+            rows={3}
+            autoFocus
+          />
+          <div className="flex gap-2 mt-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleConfigSubmit();
+              }}
+              disabled={!configPrompt.trim() || isGenerating}
+              className="flex-1 bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold py-1.5 px-3 rounded disabled:bg-gray-400 flex items-center justify-center gap-1"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Generating...</span>
+                </>
+              ) : (
+                'Generate'
+              )}
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowConfig(false);
+              }}
+              className="bg-gray-300 hover:bg-gray-400 text-gray-700 text-xs font-bold py-1.5 px-3 rounded"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Node */}
+      <div 
+        className={`bg-white border-2 rounded-lg p-3 shadow-lg relative cursor-pointer hover:shadow-xl transition-all ${
+          isConfigured 
+            ? 'border-green-400 text-green-600' 
+            : 'border-gray-400 border-dashed text-gray-600 hover:border-blue-400'
+        }`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!isConfigured) {
+            setShowConfig(!showConfig);
+          }
+        }}
+      >
+        <Handle
+          type="target"
+          position={Position.Left}
+          className={`w-3 h-3 border-2 border-white ${isConfigured ? 'bg-green-400' : 'bg-gray-400'}`}
+        />
+        <div className="flex flex-col items-center gap-2">
+          <Database className="w-8 h-8" />
+          <span className="text-xs font-semibold whitespace-nowrap">{data.label}</span>
+          {isConfigured ? (
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-[10px] text-green-600 font-semibold">✓ Configured</span>
+              <button
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowContextMenu(!showContextMenu);
+                }}
+                className="nodrag nopan text-[9px] text-blue-500 hover:text-blue-700 underline"
+              >
+                View Details
+              </button>
+            </div>
+          ) : (
+            <span className="text-[10px] text-gray-500 italic">Configure me</span>
+          )}
+        </div>
+        
+        {/* Enhanced draggable handle on the right - larger and more visible when configured */}
+        {isConfigured ? (
+          <div className="absolute top-1/2 -right-3 transform -translate-y-1/2 flex items-center">
+            <Handle
+              type="source"
+              position={Position.Right}
+              className="w-5 h-5 border-3 border-white bg-blue-500 shadow-lg animate-pulse hover:animate-none hover:scale-110 transition-transform cursor-pointer"
+              style={{ 
+                borderRadius: '50%',
+                boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.3), 0 0 10px rgba(59, 130, 246, 0.5)'
+              }}
+            />
+            {/* Visual connecting line */}
+            <div className="absolute -left-2 w-2 h-0.5 bg-gradient-to-r from-green-400 to-blue-500" />
+          </div>
+        ) : (
+          <Handle
+            type="source"
+            position={Position.Right}
+            className="w-3 h-3 border-2 border-white bg-gray-400"
+          />
+        )}
+      </div>
+
+      {/* Details Panel - Only shown when configured and View Details is clicked */}
+      {showContextMenu && isConfigured && (
+        <div 
+          className="absolute bottom-full mb-2 left-1/2 transform -translate-x-1/2 nodrag nopan bg-white border-2 border-green-400 rounded-lg shadow-2xl p-3 w-72 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex justify-between items-start mb-2">
+            <div className="text-xs font-semibold text-green-700">Configuration Details</div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowContextMenu(false);
+              }}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+          
+          <div className="mb-3">
+            <div className="text-[10px] font-semibold text-gray-600 mb-1">Description:</div>
+            <div className="text-xs text-gray-700 bg-gray-50 p-2 rounded border border-gray-200 max-h-24 overflow-y-auto">
+              {data.configPrompt || 'No description available'}
+            </div>
+          </div>
+          
+          <button
+            onClick={handleSaveToCustomObjects}
+            className="w-full bg-green-500 hover:bg-green-600 text-white text-xs font-bold py-2 px-3 rounded flex items-center justify-center gap-2 transition-colors"
+          >
+            <Database className="w-4 h-4" />
+            <span>Save to My Custom Objects</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // Stream Node Component
 const StreamNode = ({ data }: { data: any }) => {
   const [showPopup, setShowPopup] = useState(false);
@@ -538,18 +804,25 @@ const StreamNode = ({ data }: { data: any }) => {
           <div className={styles.text}>
             {styles.icon}
           </div>
-          <span className="text-xs font-semibold">{data.label}</span>
-          {(data.streamId || data.originalId) && (
-            <span className="text-[10px] text-gray-500">{data.streamId || data.originalId}</span>
-          )}
+          <span className="text-sm font-bold">{data.label}</span>
+          
+          {/* Show status messages */}
           {data.error && (
-            <span className="text-[10px] text-red-600 text-center max-w-[150px]">{data.error}</span>
-          )}
-          {!data.isConnected && !data.isPreExisting && !data.isProcessing && !data.error && data.originalId === 'generic-stream' && (
-            <span className="text-[10px] text-yellow-600 text-center">Waiting for actor...</span>
+            <span className="text-[11px] text-red-700 font-semibold text-center max-w-[150px]">{data.error}</span>
           )}
           {data.isProcessing && (
-            <span className="text-[10px] text-blue-600 text-center">Creating stream...</span>
+            <span className="text-[11px] text-blue-700 font-semibold text-center">Processing Queue</span>
+          )}
+          {!data.isConnected && !data.isPreExisting && !data.isProcessing && !data.error && data.originalId === 'generic-stream' && (
+            <span className="text-[11px] text-yellow-700 font-semibold text-center">Waiting for input</span>
+          )}
+          {(data.isConnected || data.isPreExisting) && data.originalId === 'generic-stream' && (
+            <span className="text-[11px] text-green-700 font-semibold text-center">Processing queue</span>
+          )}
+          
+          {/* Only show stream ID for pre-existing streams (not generic or dynamically created) */}
+          {data.isPreExisting && data.originalId && data.originalId !== 'generic-stream' && (
+            <span className="text-[10px] text-gray-600 font-mono">{data.originalId}</span>
           )}
         </div>
         
@@ -660,6 +933,7 @@ const nodeTypes: NodeTypes = {
   standard: StandardNode,
   rule: RuleNode,
   stream: StreamNode,
+  genericSqlServer: GenericSqlServerNode,
 };
 
 interface WorkspaceProps {
@@ -861,6 +1135,8 @@ export const Workspace: React.FC<WorkspaceProps> = ({
         nodeType = 'rule';
       } else if (itemData.type === 'stream') {
         nodeType = 'stream';
+      } else if (itemData.id === 'generic-sqlserver') {
+        nodeType = 'genericSqlServer'; // Use special node type for generic SQL Server
       } else if (itemData.type === 'actor') {
         nodeType = 'standard'; // actors use standard node type
       }
@@ -903,6 +1179,10 @@ export const Workspace: React.FC<WorkspaceProps> = ({
           streamId: undefined,
           dtoId: streamDTO, // Pass DTO ID for pre-existing streams
           batch_size: streamBatchSize, // Pass batch size for pre-existing streams
+          // Generic SQL Server specific data
+          onConfigured: itemData.id === 'generic-sqlserver' ? handleSqlServerConfigured : undefined,
+          isConfigured: false,
+          generatedActorId: '',
         },
       };
 
@@ -917,6 +1197,33 @@ export const Workspace: React.FC<WorkspaceProps> = ({
       nds.map((node) =>
         node.id === nodeId
           ? { ...node, data: { ...node.data, text } }
+          : node
+      )
+    );
+  };
+
+  const handleSqlServerConfigured = (nodeId: string, actorData: any) => {
+    setNodes((nds) =>
+      nds.map((node) =>
+        node.id === nodeId
+          ? { 
+              ...node,
+              // Keep as genericSqlServer type to maintain custom UI
+              data: { 
+                ...node.data,
+                type: 'actor', // Mark as actor type
+                originalId: actorData.generatedActorId, // Update to actual actor ID
+                isConfigured: true,
+                generatedActorId: actorData.generatedActorId,
+                configPrompt: actorData.configPrompt,
+                actorData: actorData,
+                // Add actor schema information
+                description: actorData.description,
+                actorType: actorData.type,
+                input_schema: actorData.input_schema,
+                output_schema: actorData.output_schema,
+              } 
+            }
           : node
       )
     );
@@ -961,10 +1268,27 @@ export const Workspace: React.FC<WorkspaceProps> = ({
       // Update stream node to processing state
       updateStreamNode(streamNodeId, { isProcessing: true, error: undefined });
 
-      // 1. Get actor details
-      const actor = actors.find(a => a.actor_id === actorId);
+      // 1. Get actor details - check both actors list and nodes (for newly configured SQL Server)
+      let actor = actors.find(a => a.actor_id === actorId);
+      
+      // If not found in actors list, check if it's a configured SQL Server node
       if (!actor) {
-        throw new Error(`Actor ${actorId} not found`);
+        const actorNode = nodes.find(n => n.data.originalId === actorId && n.data.actorData);
+        if (actorNode && actorNode.data.actorData) {
+          // Use the actor data from the configured node
+          actor = {
+            actor_id: actorNode.data.actorData.actor_id || actorId,
+            type: actorNode.data.actorData.type,
+            description: actorNode.data.actorData.description,
+            config: actorNode.data.actorData.config,
+            input_schema: actorNode.data.actorData.input_schema,
+            output_schema: actorNode.data.actorData.output_schema,
+          };
+        }
+      }
+      
+      if (!actor) {
+        throw new Error(`Actor ${actorId} not found in actors list or configured nodes`);
       }
 
       if (!actor.output_schema) {
@@ -1280,7 +1604,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({
                 <span>Deploying...</span>
               </>
             ) : (
-              'Deploy Rules'
+              'Deploy Workspace'
             )}
           </button>
           <button
@@ -1304,6 +1628,9 @@ export const Workspace: React.FC<WorkspaceProps> = ({
             nodeTypes={nodeTypes}
             fitView
             attributionPosition="bottom-left"
+            nodesDraggable={true}
+            nodesConnectable={true}
+            elementsSelectable={true}
           >
             <Background />
             <Controls />

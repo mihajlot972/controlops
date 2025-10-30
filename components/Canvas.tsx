@@ -24,6 +24,7 @@ interface CanvasProps {
 
 export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
   const [workspaces, setWorkspaces] = useState<WorkspaceData[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [nextWorkspaceNumber, setNextWorkspaceNumber] = useState(1);
   const [isLoadingWorkflows, setIsLoadingWorkflows] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -63,22 +64,29 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
 
         if (loadedWorkspaces.length > 0) {
           setWorkspaces(loadedWorkspaces);
+          setActiveWorkspaceId(loadedWorkspaces[0].id);
           setNextWorkspaceNumber(loadedWorkspaces.length + 1);
         } else {
           // No workflows with workspace structure, create default workspace
-          setWorkspaces([createDefaultWorkspace()]);
+          const defaultWs = createDefaultWorkspace();
+          setWorkspaces([defaultWs]);
+          setActiveWorkspaceId(defaultWs.id);
           setNextWorkspaceNumber(2);
         }
       } else {
         // No workflows found, create default workspace
-        setWorkspaces([createDefaultWorkspace()]);
+        const defaultWs = createDefaultWorkspace();
+        setWorkspaces([defaultWs]);
+        setActiveWorkspaceId(defaultWs.id);
         setNextWorkspaceNumber(2);
       }
     } catch (error) {
       console.error('Error loading workflows:', error);
       setLoadError(error instanceof Error ? error.message : 'Failed to load workflows');
       // Create default workspace on error
-      setWorkspaces([createDefaultWorkspace()]);
+      const defaultWs = createDefaultWorkspace();
+      setWorkspaces([defaultWs]);
+      setActiveWorkspaceId(defaultWs.id);
       setNextWorkspaceNumber(2);
     } finally {
       setIsLoadingWorkflows(false);
@@ -106,6 +114,7 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
     };
 
     setWorkspaces((prev) => [...prev, newWorkspace]);
+    setActiveWorkspaceId(newWorkspace.id);
     setNextWorkspaceNumber((prev) => prev + 1);
   }, [nextWorkspaceNumber]);
 
@@ -151,17 +160,10 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
       className={`relative w-full h-full min-h-screen bg-gray-50 overflow-auto ${className}`}
       style={{ 
         backgroundImage: 'radial-gradient(circle, #e5e7eb 1px, transparent 1px)',
-        backgroundSize: '20px 20px' 
+        backgroundSize: '20px 20px',
+        paddingBottom: '80px' // Add padding for bottom tab bar with margin
       }}
     >
-      {/* Add Workspace Button */}
-      <button
-        onClick={handleAddWorkspace}
-        className="fixed top-4 right-4 z-50 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2 shadow-lg transition-colors flex items-center gap-2"
-      >
-        <Plus className="w-4 h-4" />
-        Add Workspace
-      </button>
 
       {/* Instructions */}
       <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-40 bg-white border border-gray-300 rounded-lg px-4 py-2 shadow-lg">
@@ -197,25 +199,27 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
         </div>
       )}
 
-      {/* Workspaces */}
-      {!isLoadingWorkflows && workspaces.map((workspace) => (
-        <Workspace
-          key={workspace.id}
-          id={workspace.id}
-          title={workspace.title}
-          position={workspace.position}
-          size={workspace.size}
-          onPositionChange={handleWorkspacePositionChange}
-          onSizeChange={handleWorkspaceSizeChange}
-          onClose={handleWorkspaceClose}
-          description={workspace.description}
-          onDescriptionChange={handleWorkspaceDescriptionChange}
-          actors={actors}
-          initialNodes={workspace.initialNodes}
-          initialEdges={workspace.initialEdges}
-          workflowId={workspace.workflowId}
-        />
-      ))}
+      {/* Active Workspace */}
+      {!isLoadingWorkflows && activeWorkspaceId && workspaces
+        .filter(workspace => workspace.id === activeWorkspaceId)
+        .map((workspace) => (
+          <Workspace
+            key={workspace.id}
+            id={workspace.id}
+            title={workspace.title}
+            position={workspace.position}
+            size={workspace.size}
+            onPositionChange={handleWorkspacePositionChange}
+            onSizeChange={handleWorkspaceSizeChange}
+            onClose={handleWorkspaceClose}
+            description={workspace.description}
+            onDescriptionChange={handleWorkspaceDescriptionChange}
+            actors={actors}
+            initialNodes={workspace.initialNodes}
+            initialEdges={workspace.initialEdges}
+            workflowId={workspace.workflowId}
+          />
+        ))}
 
       {/* Background helper text when no workspaces */}
       {!isLoadingWorkflows && workspaces.length === 0 && (
@@ -223,6 +227,42 @@ export const Canvas: React.FC<CanvasProps> = ({ className = '' }) => {
           <div className="text-center text-gray-500">
             <h2 className="text-2xl font-semibold mb-2">No Workspaces</h2>
             <p className="text-lg mb-4">Click "Add Workspace" to get started</p>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Workspace Tabs */}
+      {!isLoadingWorkflows && (
+        <div className="fixed bottom-4 left-4 right-4 bg-white border border-gray-300 rounded-lg shadow-xl z-50">
+          <div className="flex items-center justify-between px-4 py-3 gap-4">
+            {/* Workspace Tabs */}
+            <div className="flex items-center gap-2 overflow-x-auto flex-1">
+              {workspaces.map((workspace) => (
+                <button
+                  key={workspace.id}
+                  onClick={() => setActiveWorkspaceId(workspace.id)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 transition-all whitespace-nowrap ${
+                    activeWorkspaceId === workspace.id
+                      ? 'bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-sm'
+                      : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50 hover:border-gray-400'
+                  }`}
+                >
+                  <span className="text-sm">{workspace.title}</span>
+                  {activeWorkspaceId === workspace.id && (
+                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                  )}
+                </button>
+              ))}
+            </div>
+            
+            {/* Add Workspace Button */}
+            <button
+              onClick={handleAddWorkspace}
+              className="bg-green-600 hover:bg-green-700 text-white rounded-lg px-4 py-2.5 shadow-md transition-colors flex items-center gap-2 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="text-sm font-medium">Add Workspace</span>
+            </button>
           </div>
         </div>
       )}

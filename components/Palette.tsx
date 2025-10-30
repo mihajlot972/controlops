@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Clock, MessageSquare, FileText, Loader2, AlertTriangle, Globe, Database, Zap, Plus } from 'lucide-react';
+import { Clock, MessageSquare, FileText, Loader2, AlertTriangle, Globe, Database, Zap, Plus, ChevronDown, ChevronRight, List, Camera, Eye, Wifi } from 'lucide-react';
 import { useStreams } from '../hooks/useStreams';
 import { useActors } from '../hooks/useActors';
 import { CreateStreamModal } from './CreateStreamModal';
@@ -13,6 +13,13 @@ export interface PaletteItem {
   label: string;
   icon: React.ReactNode;
   description?: string;
+  category: 'data-source' | 'queue' | 'business-rule' | 'actions' | 'miscellaneous' | 'workspace';
+}
+
+export interface PaletteCategory {
+  id: string;
+  label: string;
+  items: PaletteItem[];
 }
 
 // Static rule item (always present)
@@ -21,16 +28,58 @@ const ruleItem: PaletteItem = {
   type: 'rule',
   label: 'Rule',
   icon: <FileText className="w-6 h-6" />,
-  description: 'Automation rule'
+  description: 'Automation rule',
+  category: 'business-rule'
 };
 
 // Static generic stream item
 const genericStreamItem: PaletteItem = {
   id: 'generic-stream',
   type: 'stream',
-  label: 'Data Stream',
-  icon: <MessageSquare className="w-6 h-6" />,
-  description: 'Dynamic stream - connect an actor to configure'
+  label: 'Queue',
+  icon: <List className="w-6 h-6" />,
+  description: 'Dynamic queue - connect an actor to configure',
+  category: 'queue'
+};
+
+// Static generic SQL Server item
+const genericSqlServerItem: PaletteItem = {
+  id: 'generic-sqlserver',
+  type: 'actor',
+  label: 'SQL Server',
+  icon: <Database className="w-6 h-6" />,
+  description: 'SQL Server database - drag to workspace to configure',
+  category: 'data-source'
+};
+
+// Static camera item
+const cameraItem: PaletteItem = {
+  id: 'camera',
+  type: 'stream',
+  label: 'Camera',
+  icon: <Camera className="w-6 h-6" />,
+  description: 'Camera stream - drag to workspace to configure',
+  category: 'data-source'
+};
+
+// Static facereader item
+const facereaderItem: PaletteItem = {
+  id: 'facereader',
+  type: 'actor',
+  label: 'Face Reader',
+  icon: <Eye className="w-6 h-6" />,
+  description: 'Face recognition and reading - drag to workspace to configure',
+  category: 'data-source'
+};
+
+// Static webhook item
+const webhookItem: PaletteItem = {
+  id: 'webhook',
+  type: 'stream',
+  label: 'Webhook',
+  icon: <Wifi className="w-6 h-6" />,
+  description: 'Webhook endpoint - drag to workspace to configure',
+  category: 'data-source'
 };
 
 // Icon mapping for different stream types
@@ -73,6 +122,9 @@ export const Palette: React.FC<PaletteProps> = ({
   const [dragOffset, setDragOffset] = React.useState({ x: 0, y: 0 });
   const [isStreamModalOpen, setIsStreamModalOpen] = React.useState(false);
   const [isActorModalOpen, setIsActorModalOpen] = React.useState(false);
+  const [expandedCategories, setExpandedCategories] = React.useState<Set<string>>(
+    new Set(['data-source', 'queue', 'business-rule', 'actions', 'miscellaneous'])
+  );
   const paletteRef = React.useRef<HTMLDivElement>(null);
   
   // Fetch streams and actors from backend
@@ -85,20 +137,59 @@ export const Palette: React.FC<PaletteProps> = ({
     type: 'stream' as const,
     label: stream.stream_name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
     icon: getStreamIcon(stream.stream_name),
-    description: stream.description
+    description: stream.description,
+    category: 'queue' as const
   }));
   
   // Create dynamic palette items from actors
-  const actorItems: PaletteItem[] = actors.map(actor => ({
-    id: actor.actor_id,
-    type: 'actor' as const,
-    label: actor.actor_id.split('.').pop()?.toUpperCase() || actor.actor_id.toUpperCase(),
-    icon: getActorTypeIcon(actor.type),
-    description: actor.description
-  }));
+  // Only show actors with "send" in their name (actions category)
+  // Hide all other actors from data-source category (only show generic SQL Server)
+  const actorItems: PaletteItem[] = actors
+    .filter(actor => {
+      const actorName = actor.actor_id.toLowerCase();
+      // Only include actors with "send" in their name (for actions category)
+      return actorName.includes('send');
+    })
+    .map(actor => ({
+      id: actor.actor_id,
+      type: 'actor' as const,
+      label: actor.actor_id.split('.').pop()?.toUpperCase() || actor.actor_id.toUpperCase(),
+      icon: getActorTypeIcon(actor.type),
+      description: actor.description,
+      category: 'actions' as const
+    }));
   
-  // Combine all items: streams, generic stream, rule, and actors
-  const paletteItems: PaletteItem[] = [...streamItems, genericStreamItem, ruleItem, ...actorItems];
+  // Combine all items: streams, generic stream, rule, action actors, and generic SQL Server
+  const allItems: PaletteItem[] = [...streamItems, genericStreamItem, ruleItem, ...actorItems, genericSqlServerItem, cameraItem, facereaderItem, webhookItem];
+  
+  // Group items by category (excluding workspace category)
+  const categories: PaletteCategory[] = [
+    {
+      id: 'data-source',
+      label: 'Data Source',
+      items: allItems.filter(item => item.category === 'data-source')
+    },
+    {
+      id: 'queue',
+      label: 'Queue',
+      items: allItems.filter(item => item.category === 'queue')
+    },
+    {
+      id: 'business-rule',
+      label: 'Business Rule',
+      items: allItems.filter(item => item.category === 'business-rule')
+    },
+    {
+      id: 'actions',
+      label: 'Actions',
+      items: allItems.filter(item => item.category === 'actions')
+    },
+    {
+      id: 'miscellaneous',
+      label: 'Miscellaneous',
+      items: allItems.filter(item => item.category === 'miscellaneous')
+    }
+  ];
   
   // Merge loading and error states
   const isLoading = streamsLoading || actorsLoading;
@@ -106,6 +197,18 @@ export const Palette: React.FC<PaletteProps> = ({
   const refetch = () => {
     refetchStreams();
     refetchActors();
+  };
+
+  const toggleCategory = (categoryId: string) => {
+    setExpandedCategories(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(categoryId)) {
+        newSet.delete(categoryId);
+      } else {
+        newSet.add(categoryId);
+      }
+      return newSet;
+    });
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -214,121 +317,65 @@ export const Palette: React.FC<PaletteProps> = ({
         </div>
       )}
       
-      {/* Palette Items */}
+      {/* Palette Items - Categorized */}
       {!isLoading && (
         <div className="space-y-2">
-          {/* Streams Section */}
-          {streamItems.length > 0 && (
-            <>
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Data Streams
-                </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsStreamModalOpen(true);
-                  }}
-                  className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                  title="Add new stream"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              {streamItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 p-2 bg-gray-50 hover:bg-gray-100 rounded cursor-grab border border-gray-200 transition-colors"
-                  draggable
-                  onDragStart={(e) => handleItemDragStart(e, item)}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  title={item.description}
-                >
-                  <div className="text-gray-600">
-                    {item.icon}
-                  </div>
-                  <span className="text-sm text-gray-700 select-none truncate">
-                    {item.label}
+          {categories.map((category) => (
+            <div key={category.id} className="bg-gray-50/50 rounded-lg border border-gray-200/60 overflow-hidden">
+              {/* Category Header */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleCategory(category.id);
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                className="w-full flex items-center justify-between p-2 hover:bg-gray-100/70 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  {expandedCategories.has(category.id) ? (
+                    <ChevronDown className="w-3 h-3 text-gray-500" />
+                  ) : (
+                    <ChevronRight className="w-3 h-3 text-gray-500" />
+                  )}
+                  <span className="text-[10px] font-bold text-gray-700 uppercase tracking-wide">
+                    {category.label}
                   </span>
                 </div>
-              ))}
-            </>
-          )}
-          
-          {/* Generic Stream Item */}
-          {streamItems.length > 0 && <div className="border-t border-gray-300 my-3"></div>}
-          <div
-            key={genericStreamItem.id}
-            className="flex items-center gap-3 p-2 bg-yellow-50 hover:bg-yellow-100 rounded cursor-grab border border-yellow-300 transition-colors"
-            draggable
-            onDragStart={(e) => handleItemDragStart(e, genericStreamItem)}
-            onMouseDown={(e) => e.stopPropagation()}
-            title={genericStreamItem.description}
-          >
-            <div className="text-yellow-600">
-              {genericStreamItem.icon}
-            </div>
-            <span className="text-sm text-gray-700 select-none truncate">
-              {genericStreamItem.label}
-            </span>
-          </div>
+              </button>
 
-          {/* Rule Item */}
-          <div className="border-t border-gray-300 my-3"></div>
-          <div
-            key={ruleItem.id}
-            className="flex items-center gap-3 p-2 bg-gray-50 hover:bg-gray-100 rounded cursor-grab border border-gray-200 transition-colors"
-            draggable
-            onDragStart={(e) => handleItemDragStart(e, ruleItem)}
-            onMouseDown={(e) => e.stopPropagation()}
-            title={ruleItem.description}
-          >
-            <div className="text-gray-600">
-              {ruleItem.icon}
+              {/* Category Items */}
+              {expandedCategories.has(category.id) && category.items.length > 0 && (
+                <div className="space-y-1 pb-2 px-1">
+                  {category.items.map((item) => {
+                    // Highlight the generic queue object
+                    const isGenericQueue = item.id === 'generic-stream';
+                    
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-center gap-2 p-2 rounded cursor-grab border transition-colors ${
+                          isGenericQueue
+                            ? 'bg-blue-50 hover:bg-blue-100 border-blue-300 shadow-sm'
+                            : 'bg-gray-50 hover:bg-gray-100 border-gray-200'
+                        }`}
+                        draggable
+                        onDragStart={(e) => handleItemDragStart(e, item)}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        title={item.description}
+                      >
+                        <div className={`flex-shrink-0 ${isGenericQueue ? 'text-blue-600' : 'text-gray-600'}`}>
+                          {item.icon}
+                        </div>
+                        <span className={`text-xs select-none truncate ${isGenericQueue ? 'text-blue-700 font-semibold' : 'text-gray-700'}`}>
+                          {item.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <span className="text-sm text-gray-700 select-none truncate">
-              {ruleItem.label}
-            </span>
-          </div>
-          
-          {/* Actors Section */}
-          {actorItems.length > 0 && (
-            <>
-              <div className="border-t border-gray-300 my-3"></div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Data Objects
-                </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsActorModalOpen(true);
-                  }}
-                  className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                  title="Add new actor"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              {actorItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 p-2 bg-gray-50 hover:bg-gray-100 rounded cursor-grab border border-gray-200 transition-colors"
-                  draggable
-                  onDragStart={(e) => handleItemDragStart(e, item)}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  title={item.description}
-                >
-                  <div className="text-gray-600">
-                    {item.icon}
-                  </div>
-                  <span className="text-sm text-gray-700 select-none truncate">
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </>
-          )}
+          ))}
         </div>
       )}
 
